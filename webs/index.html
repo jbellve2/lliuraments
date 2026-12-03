@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lliuraments · DAM1 · M03 Programació</title>
+    <style>
+      :root {
+        --space-1: 4px;
+        --space-2: 8px;
+        --space-3: 12px;
+        --space-4: 16px;
+        --space-6: 24px;
+        --ink: #1a1a1a;
+        --ink-muted: #55606b;
+        --surface: #ffffff;
+        --page: #f4f5f7;
+        --border: #d7dbe0;
+        --accent: #155e63;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: var(--space-6) var(--space-4);
+        background: var(--page);
+        color: var(--ink);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+      }
+
+      main {
+        max-width: 65ch;
+        margin: 0 auto;
+      }
+
+      .site-header {
+        max-width: 65ch;
+        margin: 0 auto var(--space-6);
+      }
+
+      .eyebrow {
+        margin: 0;
+        color: var(--accent);
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: var(--space-1) 0 0;
+        font-size: 28px;
+        line-height: 1.25;
+      }
+
+      .subtitle {
+        margin: var(--space-1) 0 0;
+        color: var(--ink-muted);
+        font-size: 16px;
+      }
+
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: var(--space-6);
+      }
+
+      .panel h2 {
+        margin: 0 0 var(--space-4);
+        font-size: 20px;
+      }
+
+      .notice {
+        margin: 0 0 var(--space-4);
+        padding: var(--space-3) var(--space-4);
+        border-left: 4px solid #c62828;
+        background: #fdecea;
+        color: #8a1c1b;
+        font-size: 14px;
+      }
+
+      .notice[hidden] {
+        display: none;
+      }
+
+      .practice-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .practice {
+        padding: var(--space-3) 0;
+        border-top: 1px solid var(--border);
+        font-size: 16px;
+      }
+
+      /* One table per practice, each with a `<caption>` naming it, so the
+         tables need no heading of their own. The grid keeps one gap between
+         the tables, outside the table's own box, so a caption stays with the
+         rows it labels. `align-content` keeps that column of tables packed
+         at the top of the grid instead of stretched down the page. */
+      .status-tables {
+        margin-top: var(--space-4);
+        display: grid;
+        align-content: start;
+        gap: var(--space-6);
+      }
+
+      .table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 16px;
+      }
+
+      .table caption {
+        padding: 0;
+        color: var(--ink-muted);
+        text-align: left;
+      }
+
+      .table th,
+      .table td {
+        padding: var(--space-2) var(--space-3) var(--space-2) 0;
+        border-bottom: 1px solid var(--border);
+        text-align: left;
+      }
+
+      /* The per-student table counts each student's deliveries, so its count
+         cells share the status hues and carry a text label beside the colour. */
+      .summary-tables {
+        margin-top: var(--space-4);
+      }
+
+      .count,
+      .status {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .count--delivered,
+      .status--delivered {
+        color: #2e7d32;
+      }
+
+      .count--late,
+      .status--late {
+        color: #ef6c00;
+      }
+
+      /* `pending` is a delivery still owed and `invalid` a date that cannot be
+         read, so the two never share a hue. */
+      .count--pending,
+      .status--pending {
+        color: #c62828;
+      }
+
+      .status--invalid {
+        color: #69408a;
+      }
+
+      .practice:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+
+      .practice:last-child {
+        padding-bottom: 0;
+      }
+
+      .practice__name {
+        display: block;
+        font-weight: 600;
+      }
+
+      /* The due date is secondary to the practice name, so it starts on its
+         own line, on the same muted ink as the table captions. */
+      .practice__due {
+        display: block;
+        margin-top: var(--space-1);
+        color: var(--ink-muted);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <p class="eyebrow">DAM · DAM1</p>
+      <h1>M03 Programació</h1>
+      <p class="subtitle">Practice list, ordered by due date</p>
+    </header>
+
+    <main>
+      <section class="panel" aria-labelledby="practices-heading">
+        <h2 id="practices-heading">Practices</h2>
+        <p id="load-notice" class="notice" role="alert" hidden></p>
+        <ol id="practice-list" class="practice-list"></ol>
+      </section>
+
+      <section class="panel" aria-labelledby="statuses-heading">
+        <h2 id="statuses-heading">Student deliveries</h2>
+        <p class="subtitle">One table per practice, earliest due date first</p>
+        <div id="status-tables" class="status-tables"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="summary-heading">
+        <h2 id="summary-heading">Per student</h2>
+        <p class="subtitle">How many practices each student has delivered, delivered late or still owes</p>
+        <div id="student-summary" class="summary-tables"></div>
+      </section>
+    </main>
+
+    <script type="module" src="lliuraments.js"></script>
+  </body>
+</html>

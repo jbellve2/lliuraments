@@ -1,0 +1,118 @@
+{
+  "group": "DAM1",
+  "module": {
+    "code": "M03",
+    "name": "Programació",
+    "course": "DAM",
+    "hours": 200
+  },
+  "practices": [
+    {
+      "id": "ra1-p1",
+      "raId": "ra1",
+      "name": "Calculadora de nòmina (Java)",
+      "dueDate": "2026-10-15",
+      "language": "Java",
+      "weight": 10
+    },
+    {
+      "id": "ra1-p2",
+      "raId": "ra1",
+      "name": "Gestor d'alumnes amb fitxers",
+      "dueDate": "2026-11-05",
+      "language": "Java",
+      "weight": 15
+    },
+    {
+      "id": "ra2-p1",
+      "raId": "ra2",
+      "name": "Repartidor de paquets",
+      "dueDate": "2026-10-20",
+      "language": "Java",
+      "weight": 15
+    },
+    {
+      "id": "ra2-p2",
+      "raId": "ra2",
+      "name": "Botiga REST",
+      "dueDate": "2026-11-10",
+      "language": "Java",
+      "weight": 15
+    },
+    {
+      "id": "ra3-p1",
+      "raId": "ra3",
+      "name": "Persistència amb fitxers",
+      "dueDate": "2026-11-20",
+      "language": "Java",
+      "weight": 15
+    },
+    {
+      "id": "ra4-p1",
+      "raId": "ra4",
+      "name": "Interfície gràfica de l'agenda",
+      "dueDate": "2026-12-01",
+      "language": "Java",
+      "weight": 15
+    },
+    {
+      "id": "ra4-p2",
+      "raId": "ra4",
+      "name": "Aplicació d'escriptori amb JavaFX",
+      "dueDate": "2026-12-10",
+      "language": "Java",
+      "weight": 15
+    }
+  ],
+  "ras": [
+    {
+      "id": "ra1",
+      "code": "RA1",
+      "title": "Estructures de dades i col·leccions",
+      "weight": 40,
+      "practices": ["ra1-p1", "ra1-p2"]
+    },
+    {
+      "id": "ra2",
+      "code": "RA2",
+      "title": "Programació orientada a objectes",
+      "weight": 25,
+      "practices": ["ra2-p1", "ra2-p2"]
+    },
+    {
+      "id": "ra3",
+      "code": "RA3",
+      "title": "Persistència de dades (fitxers i base de dades)",
+      "weight": 15,
+      "practices": ["ra3-p1"]
+    },
+    {
+      "id": "ra4",
+      "code": "RA4",
+      "title": "Desenvolupament d'aplicacions amb interfície gràfica",
+      "weight": 20,
+      "practices": ["ra4-p1", "ra4-p2"]
+    }
+  ],
+  "students": [
+    { "id": "alu-01", "name": "Ana García", "dni": "00000001A" },
+    { "id": "alu-02", "name": "Biel Ferrer", "dni": "00000002B" },
+    { "id": "alu-03", "name": "Carla Vidal", "dni": "00000003C" },
+    { "id": "alu-04", "name": "David Roca", "dni": "00000004D" },
+    { "id": "alu-05", "name": "Elena Puig", "dni": "00000005E" }
+  ],
+  "deliveries": [
+    { "studentId": "alu-01", "practiceId": "ra1-p1", "date": "2026-10-14" },
+    { "studentId": "alu-01", "practiceId": "ra1-p2", "date": "2026-11-05" },
+    { "studentId": "alu-01", "practiceId": "ra2-p1", "date": "2026-10-25" },
+    { "studentId": "alu-01", "practiceId": "ra3-p1", "date": "2026-11-18" },
+    { "studentId": "alu-02", "practiceId": "ra1-p1", "date": "2026-10-20" },
+    { "studentId": "alu-02", "practiceId": "ra2-p1", "date": "2026-10-19" },
+    { "studentId": "alu-02", "practiceId": "ra4-p1", "date": "2026-12-05" },
+    { "studentId": "alu-03", "practiceId": "ra1-p2", "date": "2026-11-01" },
+    { "studentId": "alu-03", "practiceId": "ra2-p2", "date": "2026-11-15" },
+    { "studentId": "alu-03", "practiceId": "ra3-p1", "date": "2026-11-20" },
+    { "studentId": "alu-04", "practiceId": "ra2-p1", "date": "2026-10-22" },
+    { "studentId": "alu-04", "practiceId": "ra4-p2", "date": "2026-12-08" }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "project": "Lliuraments",
+  "module": "M03 Programming",
+  "group": "DAM1",
+  "source": "PLAN.md",
+  "tasks": [
+    {
+      "id": "T01",
+      "title": "Show the practice list ordered by due date",
+      "status": "done",
+      "scope": [
+        "webs/lliuraments.js",
+        "webs/index.html",
+        "data/lliuraments.json",
+        "tests/lliuraments.test.mjs"
+      ],
+      "notes": [
+        "PLAN.md now declares English keys (`practices`, `students`, `deliveries`, `dueDate`, `date`, `delivered`/`late`/`pending`) and the `webs/index.html` + `webs/lliuraments.js` + `data/lliuraments.json` + `tests/lliuraments.test.mjs` layout, so the old `dataLimit` conflict is gone and `dueDate` is the one key name.",
+        "`package.json` is out of scope and must stay a test-runner entry point only (\"type\": \"module\" plus \"scripts.test\"), with no dependencies and no devDependencies.",
+        "The page's DOM code calls the pure functions and hands the parsed JSON to them as a parameter; the pure functions stay free of `document`, `window`, `localStorage` and `fetch`.",
+        "Open the page through a local server started at the repository root (`python3 -m http.server 8000`, then `/webs/index.html`); `fetch('../data/lliuraments.json')` cannot work over `file://`.",
+        "The `scope` was widened to cover `webs/index.html` and `data/lliuraments.json`, so criteria 2 and 3 are now verifiable: the data file exists and the page calls `sortByDueDate`.",
+        "Done: reviewer PASS, `npm test` green (6 pass, 0 fail). All five criteria verified, including the page rendering all 7 practices in due-date order over a local server.",
+        "Carry over to T02, which touches the same file: the header comment at webs/lliuraments.js lines 4-6 still claims nothing in the file reads `document`, `window`, `localStorage` or `fetch`, which is no longer true since the DOM section was added; and `loadPractices` has no test beside it yet."
+      ],
+      "acceptanceCriteria": [
+        "sortByDueDate(practices) is exported as a pure function from webs/lliuraments.js and returns a new array, ordered by each practice's due date ascending, leaving the input array untouched. The due-date key is `dueDate`, the key used by data/lliuraments.json and by PLAN.md's data model.",
+        "data/lliuraments.json exists and holds the whole M03 module in English keys - `group`, `module`, `practices` (id, raId, name, dueDate, language), `ras` (id, code, title, practices) and `students` with flat `deliveries` (studentId, practiceId, date) - with at least 4 RAs, 7 practices and 5 students, including on-time, late and pending deliveries. sortByDueDate receives the practice list as a parameter and reads no file, global or DOM object inside it.",
+        "webs/index.html is a single page that loads webs/lliuraments.js as a module and shows the practice list in due-date order, with the module's DOM code calling sortByDueDate with the practices parsed out of data/lliuraments.json.",
+        "An empty or missing practices array returns an empty result instead of throwing, and a practice with no due date sorts last instead of throwing or jumping above a dated one.",
+        "npm test passes and includes a test for sortByDueDate that uses records in the same shape as data/lliuraments.json."
+      ]
+    },
+    {
+      "id": "T02",
+      "title": "Per practice, a student table with the delivery status: delivered, late or pending",
+      "status": "done",
+      "scope": [
+        "webs/lliuraments.js",
+        "webs/index.html",
+        "tests/lliuraments.test.mjs"
+      ],
+      "notes": [
+        "First pass FAILED review. `webs/lliuraments.js` calls `renderPracticeList(list, sortByDueDate(practices))` inside `loadPractices`, but that function is never defined anywhere in the repository, so it throws a `ReferenceError` on the only render path. That blanks BOTH panels: `#practice-list` (a T01 regression) and the new `#status-tables`.",
+        "The pure layer is correct in isolation — `studentStatuses` against the real data file gives the right rows (ra1-p1 -> delivered, late, pending, pending, pending) — but criterion 2 asks for a student table, so logic alone is not enough.",
+        "Also to settle: `studentStatuses` keeps only the FIRST delivery per student/practice pair and silently drops a later one; and `invalid` renders as bare lowercase red text with no label, the same colour as `pending`, so the bad-date case is thin in the UI.",
+        "`webs/index.html` has been added to this task's `scope` because the table markup and its styles live there and are not verifiable without a host element and a style.",
+        "`npm test` was green (16 pass, 0 fail) on the failed pass — the suite only imports the pure functions, so it cannot see a throw on the DOM render path. A test that drives the render path is required before this can be closed.",
+        "Second pass, narrower brief: (a) restore or redefine `renderPracticeList` so the practice list renders again, and guard the `#status-tables` render so one missing renderer cannot blank the other panel; (b) make `studentStatuses` pick the LATEST delivery per student/practice pair rather than the first, with a test for the duplicate case; (c) give the `invalid` status a readable text label beside its colour and do not share `pending`'s colour for it; (d) add one test that drives the render path so a throw there fails the suite.",
+        "Done: `renderStatusTables` now builds the `<thead>`, `<tbody>`, `<tr>`, `<th>` and `<td>` elements with `document.createElement` instead of the `insertRow`/`insertCell`/`createTHead` shortcuts, so the same code runs in the browser and against the test DOM stub; `loadPractices` wraps each renderer in its own `try/catch` so a failing panel cannot blank the other. `npm test` is green (23 pass, 0 fail), with the render-path tests updated to match the new markup."
+      ],
+      "acceptanceCriteria": [
+        "isLate(date, dueDate) is exported as a pure function from webs/lliuraments.js and returns true only when date is after dueDate; the same day is on time.",
+        "Every student row of a practice reports exactly one status, delivered, late or pending, derived from the delivery date and the practice dueDate, never stored in the data file.",
+        "A missing or empty delivery date reports pending, and an invalid date is reported rather than silently treated as on time.",
+        "npm test passes and includes a test for isLate."
+      ]
+    },
+    {
+      "id": "T03",
+      "title": "Per student summary: how many practices are delivered, late and pending",
+      "status": "done",
+      "scope": [
+        "webs/lliuraments.js",
+        "tests/lliuraments.test.mjs"
+      ],
+      "acceptanceCriteria": [
+        "summary(student, deliveries) is exported as a pure function from webs/lliuraments.js and returns the delivered, late and pending counts for that student, with the three counts adding up to the total number of practices.",
+        "It takes the student and the deliveries as parameters, so a test can pass fixture data instead of data/lliuraments.json.",
+        "A student with no delivery at all reports every practice as pending, and a student with a complete record reports no pending practice.",
+        "npm test passes and includes a test for summary."
+      ]
+    }
+  ]
+}
