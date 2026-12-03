@@ -1,0 +1,30 @@
+{
+  "group": "DAM1",
+  "module": "M03 - Programació",
+  "updatedAt": "2026-12-03",
+  "practiques": [
+    { "id": 1, "title": "RA1 - Calculadora de nòmina en Java", "dueDate": "2026-10-15" },
+    { "id": 2, "title": "RA1 - Gestor d'alumnes amb col·leccions", "dueDate": "2026-11-05" },
+    { "id": 3, "title": "RA2 - Persistència en fitxers i JDBC", "dueDate": "2026-11-28" }
+  ],
+  "students": [
+    { "id": 1, "name": "Ana García", "group": "DAM1" },
+    { "id": 2, "name": "Biel Torres", "group": "DAM1" },
+    { "id": 3, "name": "Carla Marí", "group": "DAM1" },
+    { "id": 4, "name": "David Sanchis", "group": "DAM1" },
+    { "id": 5, "name": "Elena Ruiz", "group": "DAM1" }
+  ],
+  "deliverables": [
+    { "studentId": 1, "practicaId": 1, "date": "2026-10-14" },
+    { "studentId": 1, "practicaId": 2, "date": "2026-11-05" },
+    { "studentId": 1, "practicaId": 3, "date": "2026-12-01" },
+    { "studentId": 2, "practicaId": 1, "date": "2026-10-19" },
+    { "studentId": 2, "practicaId": 2, "date": "2026-11-12" },
+    { "studentId": 3, "practicaId": 1, "date": "2026-10-20" },
+    { "studentId": 3, "practicaId": 3, "date": "2026-11-27" },
+    { "studentId": 4, "practicaId": 2, "date": "2026-11-03" },
+    { "studentId": 5, "practicaId": 1, "date": "2026-10-10" },
+    { "studentId": 5, "practicaId": 2, "date": "2026-11-02" },
+    { "studentId": 5, "practicaId": 3, "date": "2026-12-02" }
+  ]
+}
