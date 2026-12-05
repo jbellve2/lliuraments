@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createServer } from "../server.js";
+import { cellStatus } from "../webs/lliuraments.js";
 
 const REPO_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const REAL_DATA_FILE = join(REPO_ROOT, "data", "lliuraments.json");
@@ -214,6 +215,148 @@ test("PUT /api/students/999 answers 404 with a JSON error body", async () => {
 test("DELETE /api/students/999 answers 404 with a JSON error body", async () => {
   await withServer(snapshot, async (base) => {
     const response = await fetch(`${base}/api/students/999`, { method: "DELETE" });
+
+    assert.equal(response.status, 404);
+    const body = await response.json();
+    assert.equal(typeof body.error, "string");
+    assert.ok(body.error.length > 0);
+  });
+});
+
+// Practice management routes: POST/PUT/DELETE /api/practices.
+
+test("POST /api/practices creates a practice with the next integer id", async () => {
+  await withServer(snapshot, async (base) => {
+    const response = await fetch(`${base}/api/practices`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "UDA4 - Testing", dueDate: "2026-12-01" }),
+    });
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+
+    const maxId = Math.max(...snapshot.practices.map((practice) => practice.id));
+    const created = body.practices.find((practice) => practice.title === "UDA4 - Testing");
+    assert.ok(created, "the new practice must be in the snapshot");
+    assert.equal(created.id, maxId + 1);
+    assert.equal(created.dueDate, "2026-12-01");
+    assert.equal(body.practices.length, snapshot.practices.length + 1);
+  });
+});
+
+test("PUT /api/practices/:id edits the title and the due date", async () => {
+  await withServer(snapshot, async (base) => {
+    const response = await fetch(`${base}/api/practices/2`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "UDA2 - Serveis web", dueDate: "2026-11-30" }),
+    });
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+
+    const edited = body.practices.find((practice) => practice.id === 2);
+    assert.deepEqual(edited, { id: 2, title: "UDA2 - Serveis web", dueDate: "2026-11-30" });
+  });
+});
+
+test("PUT /api/practices/:id with an earlier due date flips that column's statuses", async () => {
+  await withServer(snapshot, async (base) => {
+    const response = await fetch(`${base}/api/practices/1`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "UDA1 - Markdown", dueDate: "2026-10-01" }),
+    });
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+
+    const practice = body.practices.find((item) => item.id === 1);
+    assert.equal(practice.dueDate, "2026-10-01");
+
+    const column = body.deliveries.filter((delivery) => delivery.practiceId === 1);
+    assert.ok(column.length > 0, "the column keeps its deliveries");
+    for (const delivery of column) {
+      assert.ok(delivery.date > practice.dueDate, `${delivery.date} is after the new due date`);
+      assert.equal(cellStatus(delivery, practice), "late", "every cell of the column is late");
+    }
+  });
+});
+
+test("DELETE /api/practices/:id removes the practice and cascades its deliveries", async () => {
+  await withServer(snapshot, async (base) => {
+    const response = await fetch(`${base}/api/practices/1`, { method: "DELETE" });
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+
+    assert.ok(!body.practices.some((practice) => practice.id === 1), "practice 1 must be gone");
+    assert.ok(
+      body.deliveries.every((delivery) => delivery.practiceId !== 1),
+      "no delivery may keep the deleted practiceId",
+    );
+    // The other practices' deliveries are untouched.
+    assert.ok(body.deliveries.some((delivery) => delivery.practiceId === 2));
+  });
+});
+
+test("POST /api/practices with a malformed body answers 400 and changes nothing", async () => {
+  await withServer(snapshot, async (base, dataFile) => {
+    const before = await readFile(dataFile, "utf8");
+
+    const response = await fetch(`${base}/api/practices`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "X", dueDate: "31/12/2026" }),
+    });
+
+    assert.equal(response.status, 400);
+    const body = await response.json();
+    assert.equal(typeof body.error, "string");
+    assert.ok(body.error.length > 0);
+
+    assert.equal(await readFile(dataFile, "utf8"), before, "the data file must be unchanged");
+  });
+});
+
+test("PUT /api/practices/:id with a malformed body answers 400 and changes nothing", async () => {
+  await withServer(snapshot, async (base, dataFile) => {
+    const before = await readFile(dataFile, "utf8");
+
+    const response = await fetch(`${base}/api/practices/2`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "   ", dueDate: "2026-11-10" }),
+    });
+
+    assert.equal(response.status, 400);
+    const body = await response.json();
+    assert.equal(typeof body.error, "string");
+    assert.ok(body.error.length > 0);
+
+    assert.equal(await readFile(dataFile, "utf8"), before, "the data file must be unchanged");
+  });
+});
+
+test("PUT /api/practices/999 answers 404 with a JSON error body", async () => {
+  await withServer(snapshot, async (base) => {
+    const response = await fetch(`${base}/api/practices/999`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "UDA9", dueDate: "2026-11-10" }),
+    });
+
+    assert.equal(response.status, 404);
+    const body = await response.json();
+    assert.equal(typeof body.error, "string");
+    assert.ok(body.error.length > 0);
+  });
+});
+
+test("DELETE /api/practices/999 answers 404 with a JSON error body", async () => {
+  await withServer(snapshot, async (base) => {
+    const response = await fetch(`${base}/api/practices/999`, { method: "DELETE" });
 
     assert.equal(response.status, 404);
     const body = await response.json();

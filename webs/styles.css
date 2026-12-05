@@ -187,7 +187,8 @@ main {
 
 /* Forms and buttons: fields keep the 16px base size; actions are text-only
    (no background, no border) except the main submit, which is filled. */
-.student-form {
+.student-form,
+.practice-form {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
@@ -262,10 +263,43 @@ main {
   padding-block: var(--space-1);
 }
 
+/* The same two actions sit in every practice column header. */
+.practice-actions {
+  display: inline-flex;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  white-space: nowrap;
+}
+
+/* Editing a column turns its header into a compact two-field form. */
+.practice-edit-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+}
+
+.practice-edit-form .field {
+  flex: 1 1 11rem;
+  min-width: 11rem;
+}
+
+.practice-edit-form .field input {
+  width: 100%;
+  min-width: 11rem;
+  max-width: 100%;
+}
+
 @media (min-width: 700px) {
   .delivery-table tbody tr {
     height: var(--row-max-height);
     max-height: var(--row-max-height);
+  }
+
+  /* A column being edited makes room for its two-field form. */
+  .delivery-table th.is-editing {
+    max-width: 360px;
   }
 
   /* The first column stays fixed when the table scrolls horizontally. */
@@ -336,5 +370,23 @@ main {
     font-size: 0.8125rem;
     white-space: normal;
     word-break: normal;
+  }
+
+  /* The column header keeps its actions, and its edit form stacks its two
+     fields, so nothing at any width is wider than the viewport. */
+  .practice-edit-form {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1);
+    padding-top: var(--space-1);
+  }
+
+  .practice-edit-form .field {
+    min-width: 0;
+  }
+
+  .practice-edit-form .field input {
+    min-width: 0;
+    width: 100%;
   }
 }

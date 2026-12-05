@@ -70,3 +70,61 @@ export function removeStudent(data, studentId) {
     deliveries: data.deliveries.filter((delivery) => delivery.studentId !== studentId),
   };
 }
+
+/**
+ * True only for a real calendar date written as "YYYY-MM-DD": "2026-02-30"
+ * and "01/04/2026" are both rejected.
+ *
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+function isIsoDate(value) {
+  if (typeof value !== "string") return false;
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1) return false;
+
+  const leapYear = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return day <= daysInMonth[month - 1];
+}
+
+/**
+ * Validate a practice payload coming from the API (create or edit).
+ * The title must be a non-empty string once trimmed and the due date must
+ * name a real calendar date written as "YYYY-MM-DD".
+ *
+ * @param {{title?: unknown, dueDate?: unknown} | null | undefined} payload
+ * @returns {string | null} null when valid, otherwise a short English error message
+ */
+export function validatePractice(payload) {
+  const practice = payload ?? {};
+  if (typeof practice.title !== "string" || practice.title.trim().length === 0) {
+    return "Practice title is required.";
+  }
+  if (!isIsoDate(practice.dueDate)) {
+    return "Due date must be a real date written as YYYY-MM-DD.";
+  }
+  return null;
+}
+
+/**
+ * Build a new snapshot without the given practice and without any of its
+ * deliveries (cascade). The input object is never mutated.
+ *
+ * @param {{practices: Array, students: Array, deliveries: Array}} data
+ * @param {number} practiceId
+ * @returns {{practices: Array, students: Array, deliveries: Array}} a new object
+ */
+export function removePractice(data, practiceId) {
+  return {
+    practices: data.practices.filter((practice) => practice.id !== practiceId),
+    students: data.students,
+    deliveries: data.deliveries.filter((delivery) => delivery.practiceId !== practiceId),
+  };
+}

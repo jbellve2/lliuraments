@@ -42,6 +42,22 @@
         <button type="submit" class="btn btn-primary">Afegeix alumne</button>
       </form>
     </section>
+
+    <section class="card" aria-labelledby="practices-title">
+      <h2 id="practices-title">Gestió de pràctiques</h2>
+      <p id="practices-status" class="status" role="status" aria-live="polite" hidden></p>
+      <form id="practice-add-form" class="practice-form">
+        <div class="field">
+          <label for="add-practice-title">Títol</label>
+          <input id="add-practice-title" name="title" type="text" autocomplete="off" required />
+        </div>
+        <div class="field">
+          <label for="add-practice-due-date">Data de lliurament</label>
+          <input id="add-practice-due-date" name="dueDate" type="date" required />
+        </div>
+        <button type="submit" class="btn btn-primary">Afegeix pràctica</button>
+      </form>
+    </section>
   </main>
 
   <footer class="app-footer">

@@ -3,7 +3,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { cellStatus, deriveStatus, formatDate, removeStudent, validateStudent } from "../webs/lliuraments.js";
+import {
+  cellStatus,
+  deriveStatus,
+  formatDate,
+  removePractice,
+  removeStudent,
+  validatePractice,
+  validateStudent,
+} from "../webs/lliuraments.js";
 
 const practice = { id: 1, title: "UDA1 - Markdown", dueDate: "2026-03-15" };
 
@@ -89,4 +97,65 @@ test("removeStudent does not mutate the input", () => {
   const before = structuredClone(fixture);
   removeStudent(fixture, 1);
   assert.deepEqual(fixture, before);
+});
+
+// validatePractice: null when valid, a short English error string otherwise.
+test("validatePractice accepts a complete payload", () => {
+  assert.equal(validatePractice({ title: "UDA4", dueDate: "2026-04-01" }), null);
+});
+
+test("validatePractice rejects an empty or missing title", () => {
+  assert.equal(typeof validatePractice({ title: "", dueDate: "2026-04-01" }), "string");
+  assert.equal(typeof validatePractice({ title: "   ", dueDate: "2026-04-01" }), "string");
+  assert.equal(typeof validatePractice({ dueDate: "2026-04-01" }), "string");
+});
+
+test("validatePractice rejects a non-string title", () => {
+  assert.equal(typeof validatePractice({ title: 42, dueDate: "2026-04-01" }), "string");
+});
+
+test("validatePractice rejects a due date that is not written YYYY-MM-DD", () => {
+  assert.equal(typeof validatePractice({ title: "UDA4", dueDate: "01/04/2026" }), "string");
+  assert.equal(typeof validatePractice({ title: "UDA4", dueDate: "2026-4-1" }), "string");
+  assert.equal(typeof validatePractice({ title: "UDA4" }), "string");
+});
+
+test("validatePractice rejects a due date that is not a real calendar day", () => {
+  assert.equal(typeof validatePractice({ title: "UDA4", dueDate: "2026-02-30" }), "string");
+  assert.equal(typeof validatePractice({ title: "UDA4", dueDate: "2026-02-29" }), "string");
+  assert.equal(typeof validatePractice({ title: "UDA4", dueDate: "2026-13-01" }), "string");
+  // 2026 is not a leap year, so 28/02 is the last real day of February.
+  assert.equal(validatePractice({ title: "UDA4", dueDate: "2026-02-28" }), null);
+});
+
+// removePractice: a new snapshot without the practice and its deliveries.
+const practiceFixture = {
+  practices: [
+    { id: 1, title: "UDA1", dueDate: "2026-03-15" },
+    { id: 2, title: "UDA2", dueDate: "2026-04-01" },
+  ],
+  students: [
+    { id: 1, name: "Maria Puig", group: "2DAM" },
+    { id: 2, name: "Jordi Ferrer", group: "2DAM" },
+  ],
+  deliveries: [
+    { studentId: 1, practiceId: 1, date: "2026-03-10" },
+    { studentId: 1, practiceId: 2, date: "2026-03-20" },
+    { studentId: 2, practiceId: 2, date: "2026-03-22" },
+  ],
+};
+
+test("removePractice removes the practice and cascades only its deliveries", () => {
+  const result = removePractice(practiceFixture, 2);
+
+  assert.deepEqual(result.practices.map((practice) => practice.id), [1]);
+  assert.deepEqual(result.deliveries, [{ studentId: 1, practiceId: 1, date: "2026-03-10" }]);
+  assert.deepEqual(result.students, practiceFixture.students, "the students are untouched");
+  assert.notEqual(result, practiceFixture, "the result must be a new object");
+});
+
+test("removePractice does not mutate the input", () => {
+  const before = structuredClone(practiceFixture);
+  removePractice(practiceFixture, 2);
+  assert.deepEqual(practiceFixture, before);
 });

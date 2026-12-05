@@ -1,8 +1,8 @@
 // Lliuraments — page glue: fetches the snapshot, renders the table and the
-// student management forms. Business rules live in ./lliuraments.js; this
-// file only touches the DOM.
+// student and practice management forms. Business rules live in
+// ./lliuraments.js; this file only touches the DOM.
 
-import { cellStatus, formatDate, validateStudent } from "./lliuraments.js";
+import { cellStatus, formatDate, validatePractice, validateStudent } from "./lliuraments.js";
 
 const STATUS_LABELS = {
   "on-time": "Lliurat",
@@ -18,12 +18,16 @@ const statusElement = document.getElementById("table-status");
 const containerElement = document.getElementById("table-container");
 const tableElement = document.getElementById("delivery-table");
 const studentsStatusElement = document.getElementById("students-status");
+const practicesStatusElement = document.getElementById("practices-status");
 const addFormElement = document.getElementById("student-add-form");
+const addPracticeFormElement = document.getElementById("practice-add-form");
 
-// The last snapshot received from the server, and the id of the student
-// currently being edited in its table row (null when none).
+// The last snapshot received from the server, and the id of the row or column
+// currently being edited (null when none). The two flags are independent so
+// that editing a student and editing a practice can never collide.
 let snapshot = null;
 let editingId = null;
+let editingPracticeId = null;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -41,23 +45,31 @@ function renderMessage(message) {
   statusElement.hidden = false;
 }
 
-function showActionError(message) {
-  studentsStatusElement.textContent = message || ACTION_ERROR_MESSAGE;
-  studentsStatusElement.hidden = false;
+// The status element an action writes its error to: one per section, so a
+// practice action never reuses the students message.
+function statusElementFor(action) {
+  if (action.scope === "practices") return practicesStatusElement;
+  if (action.scope === "table") return statusElement;
+  return studentsStatusElement;
 }
 
-function clearActionError() {
-  studentsStatusElement.textContent = "";
-  studentsStatusElement.hidden = true;
+function showActionError(statusElement, message) {
+  statusElement.textContent = message || ACTION_ERROR_MESSAGE;
+  statusElement.hidden = false;
 }
 
-// Builds one labeled text input inside a wrapper element.
-function field(labelText, id, value) {
+function clearActionError(statusElement) {
+  statusElement.textContent = "";
+  statusElement.hidden = true;
+}
+
+// Builds one labeled input inside a wrapper element.
+function field(labelText, id, value, type = "text") {
   const wrapper = el("div", "field");
   const label = el("label", null, labelText);
   label.htmlFor = id;
   const input = el("input");
-  input.type = "text";
+  input.type = type;
   input.id = id;
   input.name = id;
   input.value = value ?? "";
@@ -97,7 +109,7 @@ function renderNameCell(student) {
         name: nameField.input.value,
         group: groupField.input.value,
       });
-      finishAction(result);
+      finishAction(result, { scope: "students" });
     });
 
     form.appendChild(saveButton);
@@ -124,13 +136,89 @@ function renderNameCell(student) {
     const confirmed = window.confirm(`Segur que vols suprimir l'alumne ${student.name}?`);
     if (!confirmed) return;
     const result = await apiRequest("DELETE", `/api/students/${student.id}`);
-    finishAction(result);
+    finishAction(result, { scope: "students" });
   });
 
   actions.appendChild(editButton);
   actions.appendChild(deleteButton);
   nameCell.appendChild(actions);
   return nameCell;
+}
+
+// The header cell of a practice column: title and due date plus the
+// Edita/Esborra buttons, or the inline edit form with Desa and Cancel·la.
+function renderPracticeHeader(practice) {
+  const headerCell = el("th");
+  headerCell.scope = "col";
+
+  if (editingPracticeId === practice.id) {
+    // The editing class lets the column grow wide enough for its form.
+    headerCell.className = "is-editing";
+    const form = document.createElement("form");
+    form.className = "practice-edit-form";
+
+    const titleField = field("Títol", `edit-practice-title-${practice.id}`, practice.title);
+    const dateField = field(
+      "Data de lliurament",
+      `edit-practice-date-${practice.id}`,
+      practice.dueDate,
+      "date",
+    );
+    form.appendChild(titleField.wrapper);
+    form.appendChild(dateField.wrapper);
+
+    const saveButton = el("button", "btn btn-primary", "Desa");
+    saveButton.type = "submit";
+
+    const cancelButton = el("button", "btn btn-plain", "Cancel·la");
+    cancelButton.type = "button";
+    cancelButton.addEventListener("click", () => {
+      editingPracticeId = null;
+      redraw();
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const result = await apiRequest("PUT", `/api/practices/${practice.id}`, {
+        title: titleField.input.value,
+        dueDate: dateField.input.value,
+      });
+      // The message belongs to the table: the form lives inside its header.
+      finishAction(result, { scope: "table" });
+    });
+
+    form.appendChild(saveButton);
+    form.appendChild(cancelButton);
+    headerCell.appendChild(form);
+    return headerCell;
+  }
+
+  headerCell.appendChild(el("span", "practice-title", practice.title));
+  headerCell.appendChild(el("span", "practice-date", formatDate(practice.dueDate)));
+
+  const actions = el("span", "practice-actions");
+
+  const editButton = el("button", "btn btn-plain", "Edita");
+  editButton.type = "button";
+  editButton.addEventListener("click", () => {
+    editingPracticeId = practice.id;
+    redraw();
+  });
+
+  const deleteButton = el("button", "btn btn-danger", "Esborra");
+  deleteButton.type = "button";
+  deleteButton.addEventListener("click", async () => {
+    const confirmed = window.confirm(`Segur que vols suprimir la pràctica ${practice.title}?`);
+    if (!confirmed) return;
+    const result = await apiRequest("DELETE", `/api/practices/${practice.id}`);
+    // The message belongs to the table: the button lives inside its header.
+    finishAction(result, { scope: "table" });
+  });
+
+  actions.appendChild(editButton);
+  actions.appendChild(deleteButton);
+  headerCell.appendChild(actions);
+  return headerCell;
 }
 
 function renderTable({ practices, students, deliveries }) {
@@ -154,11 +242,7 @@ function renderTable({ practices, students, deliveries }) {
   const headerRow = document.createElement("tr");
   headerRow.appendChild(el("th", "corner", ""));
   for (const practice of practices) {
-    const th = el("th");
-    th.scope = "col";
-    th.appendChild(el("span", "practice-title", practice.title));
-    th.appendChild(el("span", "practice-date", formatDate(practice.dueDate)));
-    headerRow.appendChild(th);
+    headerRow.appendChild(renderPracticeHeader(practice));
   }
   thead.appendChild(headerRow);
 
@@ -172,6 +256,7 @@ function renderTable({ practices, students, deliveries }) {
       // distinguishes on-time from late.
       const status = cellStatus(delivery, practice);
       const cell = el("td", `status-cell ${status}`);
+      // The column title labels the cell on mobile, where the header is gone.
       cell.dataset.label = practice.title;
       cell.appendChild(el("span", "badge", STATUS_LABELS[status]));
       row.appendChild(cell);
@@ -209,14 +294,19 @@ async function apiRequest(method, url, body) {
   }
 }
 
-function finishAction(result) {
+// Every action ends by redrawing the table from the answer, so a deleted
+// column disappears and an edited due date re-derives its statuses.
+function finishAction(result, action) {
+  const statusElement = statusElementFor(action);
+
   if (result.ok) {
     editingId = null;
-    clearActionError();
+    editingPracticeId = null;
+    clearActionError(statusElement);
     snapshot = result.snapshot;
     renderTable(result.snapshot);
   } else {
-    showActionError(result.error);
+    showActionError(statusElement, result.error);
   }
 }
 
@@ -241,7 +331,7 @@ addFormElement.addEventListener("submit", async (event) => {
 
   const invalid = validateStudent({ name: nameInput.value, group: groupInput.value });
   if (invalid) {
-    showActionError("Cal omplir el nom i el grup de l'alumne.");
+    showActionError(studentsStatusElement, "Cal omplir el nom i el grup de l'alumne.");
     return;
   }
 
@@ -253,7 +343,29 @@ addFormElement.addEventListener("submit", async (event) => {
     addFormElement.reset();
     nameInput.focus();
   }
-  finishAction(result);
+  finishAction(result, { scope: "students" });
+});
+
+addPracticeFormElement.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const titleInput = document.getElementById("add-practice-title");
+  const dateInput = document.getElementById("add-practice-due-date");
+
+  const invalid = validatePractice({ title: titleInput.value, dueDate: dateInput.value });
+  if (invalid) {
+    showActionError(practicesStatusElement, "Cal omplir el títol i la data de lliurament.");
+    return;
+  }
+
+  const result = await apiRequest("POST", "/api/practices", {
+    title: titleInput.value,
+    dueDate: dateInput.value,
+  });
+  if (result.ok) {
+    addPracticeFormElement.reset();
+    titleInput.focus();
+  }
+  finishAction(result, { scope: "practices" });
 });
 
 loadData();

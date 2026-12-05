@@ -69,4 +69,4 @@ Unknown id → `404`; malformed body or date → `400`. Static file serving is j
 
 1. [done] T01 — Read-only table — `tasks/T01-read-only-table.md`
 2. [done] T02 — Manage students — `tasks/T02-manage-students.md` (Depends on: T01)
-3. [ready] T03 — Manage practices — `tasks/T03-manage-practices.md` (Depends on: T01)
+3. [done] T03 — Manage practices — `tasks/T03-manage-practices.md` (Depends on: T01)

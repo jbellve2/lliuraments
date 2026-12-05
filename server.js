@@ -6,7 +6,12 @@ import { createServer as createHttpServer } from "node:http";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join, resolve, sep, extname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { removeStudent, validateStudent } from "./webs/lliuraments.js";
+import {
+  removePractice,
+  removeStudent,
+  validatePractice,
+  validateStudent,
+} from "./webs/lliuraments.js";
 
 const HERE = dirnameOf(import.meta.url);
 
@@ -214,6 +219,105 @@ async function handleStudentRoute(req, res, dataFile, route) {
   sendJson(res, 200, updated);
 }
 
+// Matches the practice routes; other /api paths fall through to the 404.
+function matchPracticeRoute(pathname) {
+  if (pathname === "/api/practices") {
+    return { action: "create", id: null };
+  }
+  const match = /^\/api\/practices\/(\d+)$/.exec(pathname);
+  if (match) {
+    return { action: "mutate", id: Number(match[1]) };
+  }
+  return null;
+}
+
+// Reads and JSON-parses the request body. Resolves to `undefined` when the
+// request has already been answered (body too large, or not valid JSON).
+async function readJsonBody(req, res) {
+  const body = await readBody(req, res);
+  if (body === null) return undefined; // too large or errored: already answered
+
+  try {
+    return JSON.parse(body);
+  } catch {
+    sendError(res, 400, "El cos de la petició no conté JSON vàlid.");
+    return undefined;
+  }
+}
+
+// Practice create, edit and delete. The validation and cascade rules live in
+// webs/lliuraments.js (validatePractice, removePractice), never duplicated.
+async function handlePracticeRoute(req, res, dataFile, route) {
+  const allowedMethods = route.action === "create" ? ["POST"] : ["PUT", "DELETE"];
+  if (!allowedMethods.includes(req.method)) {
+    sendError(res, 404, "Ruta d'API no trobada.");
+    return;
+  }
+
+  const snapshot = await readSnapshot(dataFile, res);
+  if (!snapshot) return;
+
+  const practices = Array.isArray(snapshot.practices) ? snapshot.practices : [];
+  const deliveries = Array.isArray(snapshot.deliveries) ? snapshot.deliveries : [];
+
+  if (route.action === "create") {
+    const payload = await readJsonBody(req, res);
+    if (payload === undefined) return;
+
+    const invalid = validatePractice(payload);
+    if (invalid) {
+      sendError(res, 400, invalid);
+      return;
+    }
+
+    const nextId = practices.reduce((max, practice) => Math.max(max, practice.id), 0) + 1;
+    const updated = {
+      ...snapshot,
+      practices: [
+        ...practices,
+        { id: nextId, title: payload.title, dueDate: payload.dueDate },
+      ],
+    };
+    await writeSnapshot(dataFile, updated);
+    sendJson(res, 200, updated);
+    return;
+  }
+
+  const target = practices.find((practice) => practice.id === route.id);
+  if (!target) {
+    sendError(res, 404, "Pràctica no trobada.");
+    return;
+  }
+
+  if (req.method === "PUT") {
+    const payload = await readJsonBody(req, res);
+    if (payload === undefined) return;
+
+    const invalid = validatePractice(payload);
+    if (invalid) {
+      sendError(res, 400, invalid);
+      return;
+    }
+
+    const updated = {
+      ...snapshot,
+      practices: practices.map((practice) =>
+        practice.id === route.id
+          ? { ...practice, title: payload.title, dueDate: payload.dueDate }
+          : practice,
+      ),
+    };
+    await writeSnapshot(dataFile, updated);
+    sendJson(res, 200, updated);
+    return;
+  }
+
+  // DELETE: remove the practice and cascade-delete its deliveries.
+  const updated = removePractice({ ...snapshot, practices, deliveries }, route.id);
+  await writeSnapshot(dataFile, updated);
+  sendJson(res, 200, updated);
+}
+
 function createServer(dataFile = DEFAULT_DATA_FILE) {
   const server = createHttpServer((req, res) => {
     handle(req, res, dataFile).catch(() => {
@@ -246,10 +350,16 @@ async function handle(req, res, dataFile) {
     return;
   }
 
-  // Student routes are matched before the catch-all below.
+  // Student and practice routes are matched before the catch-all below.
   const studentRoute = matchStudentRoute(pathname);
   if (studentRoute) {
     await handleStudentRoute(req, res, dataFile, studentRoute);
+    return;
+  }
+
+  const practiceRoute = matchPracticeRoute(pathname);
+  if (practiceRoute) {
+    await handlePracticeRoute(req, res, dataFile, practiceRoute);
     return;
   }
 
