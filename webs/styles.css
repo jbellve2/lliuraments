@@ -67,6 +67,9 @@ footer {
 
 main {
   padding-bottom: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 .card {
@@ -180,6 +183,83 @@ main {
 .status-cell.pending .badge {
   background: var(--color-pending-bg);
   color: var(--color-pending-text);
+}
+
+/* Forms and buttons: fields keep the 16px base size; actions are text-only
+   (no background, no border) except the main submit, which is filled. */
+.student-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.field label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.field input {
+  min-width: 12rem;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-cell);
+  background: var(--color-card-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.field input:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+.btn {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-cell);
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.btn-primary {
+  background: var(--color-accent);
+  color: #ffffff;
+}
+
+/* Deleting is the one action that must read as different. */
+.btn-danger {
+  color: #b3261e;
+}
+
+/* Row actions sit next to the name, on the same line. */
+.row-actions {
+  display: inline-flex;
+  gap: var(--space-1);
+  margin-left: var(--space-2);
+  white-space: nowrap;
+}
+
+.row-edit-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
 }
 
 @media (min-width: 700px) {

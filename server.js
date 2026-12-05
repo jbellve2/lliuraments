@@ -3,9 +3,10 @@
 // The data file is re-read on every request; there is no in-memory copy.
 
 import { createServer as createHttpServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { join, resolve, sep, extname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { removeStudent, validateStudent } from "./webs/lliuraments.js";
 
 const HERE = dirnameOf(import.meta.url);
 
@@ -52,6 +53,167 @@ function isInside(root, candidate) {
   return normalized === normalizedRoot || normalized.startsWith(normalizedRoot + sep);
 }
 
+// Reads the data file afresh; answers an error when it is missing or malformed.
+async function readSnapshot(dataFile, res) {
+  let raw;
+  try {
+    raw = await readFile(dataFile, "utf8");
+  } catch {
+    sendError(res, 404, "Fitxer de dades no disponible.");
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      sendError(res, 400, "El fitxer de dades no conté JSON vàlid.");
+      return null;
+    }
+    return parsed;
+  } catch {
+    sendError(res, 400, "El fitxer de dades no conté JSON vàlid.");
+    return null;
+  }
+}
+
+// Atomic persistence: a unique temp file beside the data file, then a rename.
+let tempWriteCounter = 0;
+
+async function writeSnapshot(dataFile, snapshot) {
+  tempWriteCounter += 1;
+  const tempFile = `${dataFile}.${process.pid}.${tempWriteCounter}.tmp`;
+  await writeFile(tempFile, JSON.stringify(snapshot, null, 2));
+  await rename(tempFile, dataFile);
+}
+
+// Collects the request body; answers 413 and resolves to null above 100 kB.
+function readBody(req, res) {
+  return new Promise((finish) => {
+    const chunks = [];
+    let size = 0;
+    let tooLarge = false;
+
+    req.on("data", (chunk) => {
+      if (tooLarge) return;
+      size += chunk.length;
+      if (size > 100 * 1024) {
+        tooLarge = true;
+        sendError(res, 413, "Cos de la massa massa gran.");
+        req.resume(); // Drain the rest of the body without buffering it.
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on("end", () => {
+      if (tooLarge) {
+        finish(null);
+        return;
+      }
+      finish(Buffer.concat(chunks).toString("utf8"));
+    });
+
+    req.on("error", () => finish(null));
+  });
+}
+
+// Matches the student routes; other /api paths fall through to the 404.
+function matchStudentRoute(pathname) {
+  if (pathname === "/api/students") {
+    return { action: "create", id: null };
+  }
+  const match = /^\/api\/students\/(\d+)$/.exec(pathname);
+  if (match) {
+    return { action: "mutate", id: Number(match[1]) };
+  }
+  return null;
+}
+
+// Student create, rename and delete. The validation and cascade rules live
+// in webs/lliuraments.js (validateStudent, removeStudent), never duplicated.
+async function handleStudentRoute(req, res, dataFile, route) {
+  const allowedMethods = route.action === "create" ? ["POST"] : ["PUT", "DELETE"];
+  if (!allowedMethods.includes(req.method)) {
+    sendError(res, 404, "Ruta d'API no trobada.");
+    return;
+  }
+
+  const snapshot = await readSnapshot(dataFile, res);
+  if (!snapshot) return;
+
+  const students = Array.isArray(snapshot.students) ? snapshot.students : [];
+  const deliveries = Array.isArray(snapshot.deliveries) ? snapshot.deliveries : [];
+
+  if (route.action === "create") {
+    const body = await readBody(req, res);
+    if (body === null) return; // body too large or errored: already answered
+
+    let payload;
+    try {
+      payload = JSON.parse(body);
+    } catch {
+      sendError(res, 400, "El cos de la petició no conté JSON vàlid.");
+      return;
+    }
+
+    const invalid = validateStudent(payload);
+    if (invalid) {
+      sendError(res, 400, invalid);
+      return;
+    }
+
+    const nextId = students.reduce((max, student) => Math.max(max, student.id), 0) + 1;
+    const updated = {
+      ...snapshot,
+      students: [...students, { id: nextId, name: payload.name, group: payload.group }],
+    };
+    await writeSnapshot(dataFile, updated);
+    sendJson(res, 200, updated);
+    return;
+  }
+
+  const target = students.find((student) => student.id === route.id);
+  if (!target) {
+    sendError(res, 404, "Alumne no trobat.");
+    return;
+  }
+
+  if (req.method === "PUT") {
+    const body = await readBody(req, res);
+    if (body === null) return;
+
+    let payload;
+    try {
+      payload = JSON.parse(body);
+    } catch {
+      sendError(res, 400, "El cos de la petició no conté JSON vàlid.");
+      return;
+    }
+
+    const invalid = validateStudent(payload);
+    if (invalid) {
+      sendError(res, 400, invalid);
+      return;
+    }
+
+    const updated = {
+      ...snapshot,
+      students: students.map((student) =>
+        student.id === route.id
+          ? { ...student, name: payload.name, group: payload.group }
+          : student,
+      ),
+    };
+    await writeSnapshot(dataFile, updated);
+    sendJson(res, 200, updated);
+    return;
+  }
+
+  // DELETE: remove the student and cascade-delete their deliveries.
+  const updated = removeStudent({ ...snapshot, students, deliveries }, route.id);
+  await writeSnapshot(dataFile, updated);
+  sendJson(res, 200, updated);
+}
+
 function createServer(dataFile = DEFAULT_DATA_FILE) {
   const server = createHttpServer((req, res) => {
     handle(req, res, dataFile).catch(() => {
@@ -78,21 +240,16 @@ async function handle(req, res, dataFile) {
       sendError(res, 404, "Ruta d'API no trobada.");
       return;
     }
-    let raw;
-    try {
-      raw = await readFile(dataFile, "utf8");
-    } catch {
-      sendError(res, 404, "Fitxer de dades no disponible.");
-      return;
-    }
-    let snapshot;
-    try {
-      snapshot = JSON.parse(raw);
-    } catch {
-      sendError(res, 400, "El fitxer de dades no conté JSON vàlid.");
-      return;
-    }
+    const snapshot = await readSnapshot(dataFile, res);
+    if (!snapshot) return;
     sendJson(res, 200, snapshot);
+    return;
+  }
+
+  // Student routes are matched before the catch-all below.
+  const studentRoute = matchStudentRoute(pathname);
+  if (studentRoute) {
+    await handleStudentRoute(req, res, dataFile, studentRoute);
     return;
   }
 

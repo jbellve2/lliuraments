@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { cellStatus, deriveStatus, formatDate } from "../webs/lliuraments.js";
+import { cellStatus, deriveStatus, formatDate, removeStudent, validateStudent } from "../webs/lliuraments.js";
 
 const practice = { id: 1, title: "UDA1 - Markdown", dueDate: "2026-03-15" };
 
@@ -42,4 +42,51 @@ test("formatDate splits day, month and year", () => {
 test("formatDate keeps zero padding", () => {
   assert.equal(formatDate("2026-01-01"), "01/01/2026");
   assert.equal(formatDate("2026-11-30"), "30/11/2026");
+});
+
+// validateStudent: null when valid, a short English error string otherwise.
+test("validateStudent accepts a complete payload", () => {
+  assert.equal(validateStudent({ name: "Maria Puig", group: "2DAM" }), null);
+});
+
+test("validateStudent rejects an empty or whitespace-only name", () => {
+  assert.equal(typeof validateStudent({ name: "", group: "2DAM" }), "string");
+  assert.equal(typeof validateStudent({ name: "   ", group: "2DAM" }), "string");
+});
+
+test("validateStudent rejects a missing group", () => {
+  assert.equal(typeof validateStudent({ name: "Maria" }), "string");
+  assert.equal(typeof validateStudent({ name: "Maria", group: "" }), "string");
+});
+
+test("validateStudent rejects non-string fields", () => {
+  assert.equal(typeof validateStudent({ name: 42, group: "2DAM" }), "string");
+  assert.equal(typeof validateStudent({ name: "Maria", group: 42 }), "string");
+});
+
+// removeStudent: a new snapshot without the student and their deliveries.
+const fixture = {
+  practices: [{ id: 1, title: "UDA1", dueDate: "2026-03-15" }],
+  students: [
+    { id: 1, name: "Maria Puig", group: "2DAM" },
+    { id: 2, name: "Jordi Ferrer", group: "2DAM" },
+  ],
+  deliveries: [
+    { studentId: 1, practiceId: 1, date: "2026-03-10" },
+    { studentId: 2, practiceId: 1, date: "2026-03-12" },
+  ],
+};
+
+test("removeStudent removes the student and cascades only their deliveries", () => {
+  const result = removeStudent(fixture, 1);
+
+  assert.deepEqual(result.students.map((student) => student.id), [2]);
+  assert.deepEqual(result.deliveries, [{ studentId: 2, practiceId: 1, date: "2026-03-12" }]);
+  assert.notEqual(result, fixture, "the result must be a new object");
+});
+
+test("removeStudent does not mutate the input", () => {
+  const before = structuredClone(fixture);
+  removeStudent(fixture, 1);
+  assert.deepEqual(fixture, before);
 });

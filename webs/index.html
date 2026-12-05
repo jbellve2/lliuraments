@@ -26,6 +26,22 @@
         </table>
       </div>
     </section>
+
+    <section class="card" aria-labelledby="students-title">
+      <h2 id="students-title">Gestió d'alumnes</h2>
+      <p id="students-status" class="status" role="status" aria-live="polite" hidden></p>
+      <form id="student-add-form" class="student-form">
+        <div class="field">
+          <label for="add-student-name">Nom</label>
+          <input id="add-student-name" name="name" type="text" autocomplete="off" required />
+        </div>
+        <div class="field">
+          <label for="add-student-group">Grup</label>
+          <input id="add-student-group" name="group" type="text" autocomplete="off" required />
+        </div>
+        <button type="submit" class="btn btn-primary">Afegeix alumne</button>
+      </form>
+    </section>
   </main>
 
   <footer class="app-footer">

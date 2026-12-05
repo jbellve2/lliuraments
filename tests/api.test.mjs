@@ -103,6 +103,125 @@ test("path traversal against data/lliuraments.json answers 404 without file cont
   });
 });
 
+// Student management routes: POST/PUT/DELETE /api/students.
+
+test("POST /api/students creates a student with the next integer id", async () => {
+  await withServer(snapshot, async (base) => {
+    const response = await fetch(`${base}/api/students`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Nou Alumne", group: "1DAM" }),
+    });
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+
+    const maxId = Math.max(...snapshot.students.map((student) => student.id));
+    const created = body.students.find((student) => student.name === "Nou Alumne");
+    assert.ok(created, "the new student must be in the snapshot");
+    assert.equal(created.id, maxId + 1);
+    assert.equal(created.group, "1DAM");
+    assert.equal(body.students.length, snapshot.students.length + 1);
+  });
+});
+
+test("PUT /api/students/:id renames the student", async () => {
+  await withServer(snapshot, async (base) => {
+    const response = await fetch(`${base}/api/students/1`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Maria Puig i Ferrer", group: "1DAM" }),
+    });
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+
+    const renamed = body.students.find((student) => student.id === 1);
+    assert.deepEqual(renamed, { id: 1, name: "Maria Puig i Ferrer", group: "1DAM" });
+  });
+});
+
+test("DELETE /api/students/:id removes the student and cascades their deliveries", async () => {
+  await withServer(snapshot, async (base) => {
+    const response = await fetch(`${base}/api/students/1`, { method: "DELETE" });
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+
+    assert.ok(!body.students.some((student) => student.id === 1), "student 1 must be gone");
+    assert.ok(
+      body.deliveries.every((delivery) => delivery.studentId !== 1),
+      "no delivery may keep the deleted studentId",
+    );
+    // The other students' deliveries are untouched.
+    assert.ok(body.deliveries.some((delivery) => delivery.studentId === 2));
+  });
+});
+
+test("POST /api/students with a malformed body answers 400 and changes nothing", async () => {
+  await withServer(snapshot, async (base, dataFile) => {
+    const before = await readFile(dataFile, "utf8");
+
+    const response = await fetch(`${base}/api/students`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "" }),
+    });
+
+    assert.equal(response.status, 400);
+    const body = await response.json();
+    assert.equal(typeof body.error, "string");
+    assert.ok(body.error.length > 0);
+
+    assert.equal(await readFile(dataFile, "utf8"), before, "the data file must be unchanged");
+  });
+});
+
+test("PUT /api/students/:id with a malformed body answers 400 and changes nothing", async () => {
+  await withServer(snapshot, async (base, dataFile) => {
+    const before = await readFile(dataFile, "utf8");
+
+    const response = await fetch(`${base}/api/students/1`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "   ", group: "2DAM" }),
+    });
+
+    assert.equal(response.status, 400);
+    const body = await response.json();
+    assert.equal(typeof body.error, "string");
+    assert.ok(body.error.length > 0);
+
+    assert.equal(await readFile(dataFile, "utf8"), before, "the data file must be unchanged");
+  });
+});
+
+test("PUT /api/students/999 answers 404 with a JSON error body", async () => {
+  await withServer(snapshot, async (base) => {
+    const response = await fetch(`${base}/api/students/999`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Algú", group: "2DAM" }),
+    });
+
+    assert.equal(response.status, 404);
+    const body = await response.json();
+    assert.equal(typeof body.error, "string");
+    assert.ok(body.error.length > 0);
+  });
+});
+
+test("DELETE /api/students/999 answers 404 with a JSON error body", async () => {
+  await withServer(snapshot, async (base) => {
+    const response = await fetch(`${base}/api/students/999`, { method: "DELETE" });
+
+    assert.equal(response.status, 404);
+    const body = await response.json();
+    assert.equal(typeof body.error, "string");
+    assert.ok(body.error.length > 0);
+  });
+});
+
 test("the real data file is never touched by these tests", async () => {
   assert.ok(existsSync(REAL_DATA_FILE));
   const now = JSON.parse(readFileSync(REAL_DATA_FILE, "utf8"));
