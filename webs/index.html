@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lliuraments — Taula de lliuraments</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <h1>Lliuraments</h1>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="table-title">
+      <h2 id="table-title">Taula de lliuraments</h2>
+      <p id="table-status" class="status" role="status" aria-live="polite">Carregant dades…</p>
+      <div id="table-container" class="table-container" hidden>
+        <table id="delivery-table" class="delivery-table">
+          <caption class="visually-hidden">
+            Lliuraments per alumne i pràctica: Lliurat, Tard o Pendent.
+          </caption>
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>Fet per a l'assignatura de Programació</p>
+  </footer>
+</body>
+</html>

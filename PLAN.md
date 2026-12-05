@@ -11,7 +11,7 @@ A single-user web tool for one teacher to track practice submissions (*deliverie
 ├── data/
 │   └── lliuraments.json
 ├── tests/
-│   ├── domain.test.mjs    ← unit tests for pure domain logic
+│   ├── lliuraments.test.mjs ← unit tests for pure domain logic
 │   └── api.test.mjs       ← HTTP tests against a real server on an ephemeral port
 └── webs/
     ├── index.html         ← the single page
@@ -52,7 +52,7 @@ Unknown id → `404`; malformed body or date → `400`. Static file serving is j
 
 ## Testing strategy
 **Automated (`npm test` → `node --test`, nothing installed):**
-- *Domain unit tests* (`tests/domain.test.mjs`): status derivation incl. the boundary `date === dueDate` → on time; per-student on-time/late/pending counts; per-practice delivery percentage and days-remaining computation; payload and date validation; next-id allocation.
+- *Domain unit tests* (`tests/lliuraments.test.mjs`): status derivation incl. the boundary `date === dueDate` → on time; per-student on-time/late/pending counts; per-practice delivery percentage and days-remaining computation; payload and date validation; next-id allocation.
 - *API tests* (`tests/api.test.mjs`): each test starts `createServer` on port 0 with a **temp copy** of the data file and hits it with `fetch` — happy path for every endpoint, plus `409` on double delivery, `404` on unknown ids, `400` on bad bodies, cascade deletes, and persistence (data survives a server restart; no test ever touches the real `data/lliuraments.json`).
 
 **Checked by hand (not automatable):** mobile-width layout and general visual polish, keyboard-only operation and screen-reader semantics of the table, the confirm dialog before undoing a delivery, and a full click-through of the teacher's workflow end to end.
@@ -64,3 +64,9 @@ Unknown id → `404`; malformed body or date → `400`. Static file serving is j
 4. **Mark deliveries** — The teacher clicks an empty cell and picks a date to mark the delivery; the cell becomes locked and immediately shows *on time* or *late* depending on the chosen date vs. the due date.
 5. **Undo deliveries** — The teacher can undo a marked delivery through an undo button that asks for confirmation first; after confirming, the cell returns to *pending*.
 6. **Summary & polish** — The teacher sees, per student, counts of delivered-on-time / late / pending practices, and per practice, the delivery percentage and days remaining until the due date, in a finished-looking, mobile-first, accessible layout.
+
+## Tasks
+
+1. [done] T01 — Read-only table — `tasks/T01-read-only-table.md`
+2. [ready] T02 — Manage students — `tasks/T02-manage-students.md` (Depends on: T01)
+3. [ready] T03 — Manage practices — `tasks/T03-manage-practices.md` (Depends on: T01)
