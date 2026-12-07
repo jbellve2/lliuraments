@@ -260,6 +260,15 @@ main {
   color: #b3261e;
 }
 
+/* The undo action sits next to the status badge, on the same line, small
+   enough to keep the row within its maximum height. */
+.cell-undo {
+  margin-left: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
 /* Row actions sit next to the name, on the same line. */
 .row-actions {
   display: inline-flex;

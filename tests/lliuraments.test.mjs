@@ -8,6 +8,7 @@ import {
   cellStatus,
   deriveStatus,
   formatDate,
+  removeDelivery,
   removePractice,
   removeStudent,
   validateDelivery,
@@ -198,5 +199,27 @@ test("addDelivery appends the delivery and keeps the other arrays", () => {
 test("addDelivery does not mutate the input", () => {
   const before = structuredClone(fixture);
   addDelivery(fixture, 2, 3, "2026-03-10");
+  assert.deepEqual(fixture, before);
+});
+
+// removeDelivery: a new snapshot without the pair's delivery, the rest untouched.
+test("removeDelivery removes only the pair's delivery", () => {
+  const result = removeDelivery(fixture, 1, 1);
+
+  assert.deepEqual(result.deliveries, [{ studentId: 2, practiceId: 1, date: "2026-03-12" }]);
+  assert.deepEqual(result.practices, fixture.practices, "the practices are untouched");
+  assert.deepEqual(result.students, fixture.students, "the students are untouched");
+  assert.notEqual(result, fixture, "the result must be a new object");
+});
+
+test("removeDelivery keeps the deliveries when the pair has no delivery", () => {
+  const result = removeDelivery(fixture, 2, 3);
+
+  assert.deepEqual(result.deliveries, fixture.deliveries, "the deliveries are unchanged");
+});
+
+test("removeDelivery does not mutate the input", () => {
+  const before = structuredClone(fixture);
+  removeDelivery(fixture, 1, 1);
   assert.deepEqual(fixture, before);
 });

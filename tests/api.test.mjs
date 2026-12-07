@@ -495,6 +495,73 @@ test("POST /api/deliveries with a malformed body answers 400 and changes nothing
   });
 });
 
+// Delivery undo: DELETE /api/deliveries/:studentId/:practiceId.
+
+test("DELETE /api/deliveries/:studentId/:practiceId removes the pair and persists it", async () => {
+  await withServer(deliveryFixture, async (base, dataFile) => {
+    const response = await fetch(`${base}/api/deliveries/2/1`, { method: "DELETE" });
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+
+    assert.ok(!hasPair(body.deliveries, 2, 1), "the answered snapshot has no delivery for the pair");
+    assert.equal(body.deliveries.length, 0, "the fixture's only delivery is gone");
+    // The other two arrays are untouched.
+    assert.equal(body.students.length, deliveryFixture.students.length);
+    assert.equal(body.practices.length, deliveryFixture.practices.length);
+
+    // A second read re-reads the file: the removal was persisted, not cached.
+    const reread = await (await fetch(`${base}/api/data`, { cache: "no-store" })).json();
+    assert.ok(!hasPair(reread.deliveries, 2, 1), "the pair is gone when the file is re-read");
+  });
+});
+
+test("DELETE /api/deliveries with an unknown studentId answers 404 and changes nothing", async () => {
+  await withServer(deliveryFixture, async (base, dataFile) => {
+    const before = await readFile(dataFile, "utf8");
+
+    const response = await fetch(`${base}/api/deliveries/999/1`, { method: "DELETE" });
+
+    assert.equal(response.status, 404);
+    const body = await response.json();
+    assert.equal(typeof body.error, "string");
+    assert.ok(body.error.length > 0);
+
+    assert.equal(await readFile(dataFile, "utf8"), before, "the data file must be unchanged");
+  });
+});
+
+test("DELETE /api/deliveries with an unknown practiceId answers 404 and changes nothing", async () => {
+  await withServer(deliveryFixture, async (base, dataFile) => {
+    const before = await readFile(dataFile, "utf8");
+
+    const response = await fetch(`${base}/api/deliveries/1/999`, { method: "DELETE" });
+
+    assert.equal(response.status, 404);
+    const body = await response.json();
+    assert.equal(typeof body.error, "string");
+    assert.ok(body.error.length > 0);
+
+    assert.equal(await readFile(dataFile, "utf8"), before, "the data file must be unchanged");
+  });
+});
+
+test("DELETE /api/deliveries without a delivery for the pair answers 404 and changes nothing", async () => {
+  await withServer(deliveryFixture, async (base, dataFile) => {
+    const before = await readFile(dataFile, "utf8");
+
+    // Student 1 and practice 2 both exist, but have no delivery between them.
+    const response = await fetch(`${base}/api/deliveries/1/2`, { method: "DELETE" });
+
+    assert.equal(response.status, 404);
+    const body = await response.json();
+    assert.equal(typeof body.error, "string");
+    assert.ok(body.error.length > 0);
+
+    assert.equal(await readFile(dataFile, "utf8"), before, "the data file must be unchanged");
+  });
+});
+
 test("the real data file is never touched by these tests", async () => {
   assert.ok(existsSync(REAL_DATA_FILE));
   const now = JSON.parse(readFileSync(REAL_DATA_FILE, "utf8"));

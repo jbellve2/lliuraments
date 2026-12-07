@@ -8,6 +8,7 @@ import { join, resolve, sep, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   addDelivery,
+  removeDelivery,
   removePractice,
   removeStudent,
   validateDelivery,
@@ -323,15 +324,25 @@ async function handlePracticeRoute(req, res, dataFile, route) {
 // Matches the delivery routes; other /api paths fall through to the 404.
 function matchDeliveryRoute(pathname) {
   if (pathname === "/api/deliveries") {
-    return { action: "create", id: null };
+    return { action: "create", studentId: null, practiceId: null };
+  }
+  const match = /^\/api\/deliveries\/(\d+)\/(\d+)$/.exec(pathname);
+  if (match) {
+    return { action: "remove", studentId: Number(match[1]), practiceId: Number(match[2]) };
   }
   return null;
 }
 
-// Delivery create. The validation rule lives in webs/lliuraments.js
-// (validateDelivery); here we only look up the student and practice and the
-// locked-cell rule (one delivery per student/practice pair, never overwritten).
+// Delivery create and undo. The validation and removal rules live in
+// webs/lliuraments.js (validateDelivery, removeDelivery); here we only look
+// up the student and practice and the locked-cell rule (one delivery per
+// student/practice pair, never overwritten).
 async function handleDeliveryRoute(req, res, dataFile, route) {
+  if (route.action === "remove") {
+    await handleDeliveryRemove(req, res, dataFile, route);
+    return;
+  }
+
   if (req.method !== "POST") {
     sendError(res, 404, "Ruta d'API no trobada.");
     return;
@@ -372,6 +383,48 @@ async function handleDeliveryRoute(req, res, dataFile, route) {
   }
 
   const updated = addDelivery({ ...snapshot, practices, students, deliveries }, studentId, practiceId, date);
+  await writeSnapshot(dataFile, updated);
+  sendJson(res, 200, updated);
+}
+
+// Delivery undo: removes the pair's delivery and answers the full updated
+// snapshot. Unknown ids and a pair without a delivery are 404s that change
+// nothing; this route takes no body, so it has no 400 case.
+async function handleDeliveryRemove(req, res, dataFile, route) {
+  if (req.method !== "DELETE") {
+    sendError(res, 404, "Ruta d'API no trobada.");
+    return;
+  }
+
+  const snapshot = await readSnapshot(dataFile, res);
+  if (!snapshot) return;
+
+  const students = Array.isArray(snapshot.students) ? snapshot.students : [];
+  const practices = Array.isArray(snapshot.practices) ? snapshot.practices : [];
+  const deliveries = Array.isArray(snapshot.deliveries) ? snapshot.deliveries : [];
+
+  const { studentId, practiceId } = route;
+
+  if (!students.some((student) => student.id === studentId)) {
+    sendError(res, 404, "Alumne no trobat.");
+    return;
+  }
+
+  if (!practices.some((practice) => practice.id === practiceId)) {
+    sendError(res, 404, "Pràctica no trobada.");
+    return;
+  }
+
+  if (!deliveries.some((d) => d.studentId === studentId && d.practiceId === practiceId)) {
+    sendError(res, 404, "Aquest lliurament no existeix.");
+    return;
+  }
+
+  const updated = removeDelivery(
+    { ...snapshot, practices, students, deliveries },
+    studentId,
+    practiceId,
+  );
   await writeSnapshot(dataFile, updated);
   sendJson(res, 200, updated);
 }

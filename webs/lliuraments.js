@@ -168,3 +168,23 @@ export function addDelivery(data, studentId, practiceId, date) {
     deliveries: [...deliveries, { studentId, practiceId, date }],
   };
 }
+
+/**
+ * Build a new snapshot without the delivery of the given student/practice
+ * pair; every other delivery and both other arrays stay untouched. The input
+ * object is never mutated.
+ *
+ * @param {{practices: Array, students: Array, deliveries: Array}} data
+ * @param {number} studentId
+ * @param {number} practiceId
+ * @returns {{practices: Array, students: Array, deliveries: Array}} a new object
+ */
+export function removeDelivery(data, studentId, practiceId) {
+  const deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
+  return {
+    ...data,
+    deliveries: deliveries.filter(
+      (delivery) => delivery.studentId !== studentId || delivery.practiceId !== practiceId,
+    ),
+  };
+}

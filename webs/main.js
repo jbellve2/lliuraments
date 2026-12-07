@@ -225,10 +225,12 @@ function renderPracticeHeader(practice) {
   return headerCell;
 }
 
-// One data cell. A cell that already has a delivery is locked (a plain badge,
-// nothing to click). A pending cell is a button that opens a date picker; the
-// picker's "Marca" posts the delivery and "Cancel·la" closes it without a
-// request. A marked cell never reopens: there is no way to change its date.
+// One data cell. A cell that already has a delivery is locked against
+// *changing* its date: it shows a plain badge plus a "Desfés" button that
+// undoes the whole delivery after a confirm dialog (undo back to pending is
+// allowed, editing the date in place is not). A pending cell is a button that
+// opens a date picker; the picker's "Marca" posts the delivery and
+// "Cancel·la" closes it without a request.
 function renderDeliveryCell(student, practice, delivery, status, key) {
   const cell = el("td", `status-cell ${status}`);
   // The column title labels the cell on mobile, where the header is gone.
@@ -236,6 +238,17 @@ function renderDeliveryCell(student, practice, delivery, status, key) {
 
   if (status !== "pending") {
     cell.appendChild(el("span", "badge", STATUS_LABELS[status]));
+
+    const undoButton = el("button", "btn btn-danger cell-undo", "Desfés");
+    undoButton.type = "button";
+    undoButton.addEventListener("click", async () => {
+      const confirmed = window.confirm(`Segur que vols desfer el lliurament de ${student.name}?`);
+      // Cancelling sends no request and leaves the cell's status untouched.
+      if (!confirmed) return;
+      const result = await apiRequest("DELETE", `/api/deliveries/${student.id}/${practice.id}`);
+      finishAction(result, { scope: "table" });
+    });
+    cell.appendChild(undoButton);
     return cell;
   }
 
