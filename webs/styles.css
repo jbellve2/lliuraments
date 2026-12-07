@@ -144,6 +144,21 @@ main {
   color: var(--color-text-muted);
 }
 
+/* The two summary lines under the title: how much is delivered and how much
+   time is left. They are text, never colour alone, and stay readable on
+   mobile, where the header sits above the cards instead of beside them. */
+.practice-summary,
+.practice-days {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+/* The last column repeats the row's three counts as one readable sentence. */
+.summary-cell {
+  font-size: 0.8125rem;
+}
+
 .delivery-table th[scope="row"] {
   max-width: 280px;
   font-weight: 600;
@@ -372,7 +387,8 @@ main {
     padding-bottom: var(--space-2);
   }
 
-  /* Only the practice headers stay visible; the corner cell disappears. */
+  /* Only the corner cell disappears: the practice headers and the summary
+     header stay as a legend above the cards, so no column loses its title. */
   .delivery-table thead th:first-child {
     display: none;
   }
@@ -411,6 +427,21 @@ main {
     font-size: 0.8125rem;
     white-space: normal;
     word-break: normal;
+  }
+
+  /* The summary is one long sentence: on a card it becomes its own block,
+     labelled "Resum" on its own line, instead of running past the screen. */
+  .delivery-table td.summary-cell {
+    display: block;
+    white-space: normal;
+  }
+
+  .delivery-table td.summary-cell::before {
+    display: block;
+    flex: none;
+    min-width: 0;
+    width: auto;
+    margin-bottom: var(--space-1);
   }
 
   /* The column header keeps its actions, and its edit form stacks its two

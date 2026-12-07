@@ -72,4 +72,4 @@ Unknown id → `404`; malformed body or date → `400`. Static file serving is j
 3. [done] T03 — Manage practices — `tasks/T03-manage-practices.md` (Depends on: T01)
 4. [done] T04 — Mark deliveries — `tasks/T04-mark-deliveries.md` (Depends on: T01)
 5. [done] T05 — Undo deliveries — `tasks/T05-undo-deliveries.md` (Depends on: T04)
-6. [ready] T06 — Summary & polish — `tasks/T06-summary-and-polish.md` (Depends on: T04, T05)
+6. [done] T06 — Summary & polish — `tasks/T06-summary-and-polish.md` (Depends on: T04, T05)

@@ -6,8 +6,10 @@ import assert from "node:assert/strict";
 import {
   addDelivery,
   cellStatus,
+  countByStudent,
   deriveStatus,
   formatDate,
+  practiceStats,
   removeDelivery,
   removePractice,
   removeStudent,
@@ -222,4 +224,121 @@ test("removeDelivery does not mutate the input", () => {
   const before = structuredClone(fixture);
   removeDelivery(fixture, 1, 1);
   assert.deepEqual(fixture, before);
+});
+
+// A four-practice fixture: student 1 delivers practice 1 on the due date
+// (boundary), practice 2 late and practice 3 on the due date again, and has
+// practice 4 pending. Student 4 has delivered nothing at all.
+const summaryFixture = {
+  practices: [
+    { id: 1, title: "UDA1", dueDate: "2026-03-10" },
+    { id: 2, title: "UDA2", dueDate: "2026-03-15" },
+    { id: 3, title: "UDA3", dueDate: "2026-03-15" },
+    { id: 4, title: "UDA4", dueDate: "2026-03-25" },
+  ],
+  students: [
+    { id: 1, name: "Maria Puig", group: "2DAM" },
+    { id: 2, name: "Jordi Ferrer", group: "2DAM" },
+    { id: 3, name: "Aina Rovira", group: "2DAM" },
+    { id: 4, name: "Pau Serrat", group: "2DAM" },
+  ],
+  deliveries: [
+    { studentId: 1, practiceId: 1, date: "2026-03-10" },
+    { studentId: 1, practiceId: 2, date: "2026-03-20" },
+    { studentId: 1, practiceId: 3, date: "2026-03-15" },
+    { studentId: 2, practiceId: 1, date: "2026-03-08" },
+  ],
+};
+
+// countByStudent: the same three counts the summary column shows per row.
+test("countByStudent counts on-time, late and pending practices", () => {
+  assert.deepEqual(countByStudent(summaryFixture, 1), { onTime: 2, late: 1, pending: 1 });
+});
+
+test("countByStudent counts the boundary date === dueDate as on-time", () => {
+  const onlyBoundary = {
+    practices: [{ id: 1, title: "UDA1", dueDate: "2026-03-15" }],
+    students: [{ id: 1, name: "Maria Puig", group: "2DAM" }],
+    deliveries: [{ studentId: 1, practiceId: 1, date: "2026-03-15" }],
+  };
+
+  assert.deepEqual(countByStudent(onlyBoundary, 1), { onTime: 1, late: 0, pending: 0 });
+});
+
+test("countByStudent counts every practice as pending for a student with no deliveries", () => {
+  assert.deepEqual(countByStudent(summaryFixture, 4), { onTime: 0, late: 0, pending: 4 });
+});
+
+test("countByStudent answers three zeros without practices or deliveries", () => {
+  assert.deepEqual(countByStudent({ practices: [], students: [], deliveries: [] }, 1), {
+    onTime: 0,
+    late: 0,
+    pending: 0,
+  });
+});
+
+test("countByStudent agrees with cellStatus for every cell of a row", () => {
+  // The summary and the cells are drawn from the same rules, so a delivery
+  // undone in the table is counted as pending again in the same redraw.
+  for (const student of summaryFixture.students) {
+    const counts = countByStudent(summaryFixture, student.id);
+    const statuses = summaryFixture.practices.map((practice) =>
+      cellStatus(
+        summaryFixture.deliveries.find(
+          (delivery) => delivery.studentId === student.id && delivery.practiceId === practice.id,
+        ) ?? null,
+        practice,
+      ),
+    );
+
+    assert.equal(counts.onTime, statuses.filter((status) => status === "on-time").length);
+    assert.equal(counts.late, statuses.filter((status) => status === "late").length);
+    assert.equal(counts.pending, statuses.filter((status) => status === "pending").length);
+  }
+});
+
+// practiceStats: the percentage of students who delivered and the days left.
+test("practiceStats gives the percentage of students who delivered", () => {
+  assert.deepEqual(practiceStats(summaryFixture, summaryFixture.practices[1], "2026-03-10"), {
+    percent: 25,
+    daysLeft: 5,
+  });
+});
+
+test("practiceStats gives 100 when every student delivered and 0 without students", () => {
+  const everyone = {
+    practices: [{ id: 1, title: "UDA1", dueDate: "2026-03-15" }],
+    students: [
+      { id: 1, name: "Maria Puig", group: "2DAM" },
+      { id: 2, name: "Jordi Ferrer", group: "2DAM" },
+    ],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-03-10" },
+      { studentId: 2, practiceId: 1, date: "2026-03-11" },
+    ],
+  };
+
+  assert.deepEqual(practiceStats(everyone, everyone.practices[0], "2026-03-10"), {
+    percent: 100,
+    daysLeft: 5,
+  });
+  assert.deepEqual(practiceStats({ ...everyone, students: [] }, everyone.practices[0], "2026-03-10"), {
+    percent: 0,
+    daysLeft: 5,
+  });
+});
+
+test("practiceStats counts the days left as calendar days", () => {
+  const practice = { id: 1, title: "UDA1", dueDate: "2026-03-15" };
+
+  // The month changes between today and the due date, so a comparison based
+  // on the raw date strings would be wrong here.
+  assert.deepEqual(practiceStats(summaryFixture, practice, "2026-02-28"), {
+    percent: 50,
+    daysLeft: 15,
+  });
+  // The due date is today: nothing is left.
+  assert.equal(practiceStats(summaryFixture, practice, "2026-03-15").daysLeft, 0);
+  // And a due date that has passed counts backwards.
+  assert.equal(practiceStats(summaryFixture, practice, "2026-03-20").daysLeft, -5);
 });

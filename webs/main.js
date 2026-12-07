@@ -2,13 +2,26 @@
 // student and practice management forms. Business rules live in
 // ./lliuraments.js; this file only touches the DOM.
 
-import { cellStatus, formatDate, validateDelivery, validatePractice, validateStudent } from "./lliuraments.js";
+import {
+  cellStatus,
+  countByStudent,
+  formatDate,
+  practiceStats,
+  validateDelivery,
+  validatePractice,
+  validateStudent,
+} from "./lliuraments.js";
 
 const STATUS_LABELS = {
   "on-time": "Lliurat",
   late: "Tard",
   pending: "Pendent",
 };
+
+// How far along a practice is, told in words: the percentage always reads as
+// "n% de lliuraments" and the days as one of these four texts.
+const OVERDUE_TEXT = "Fora de termini";
+const DUE_TODAY_TEXT = "Venç avui";
 
 const EMPTY_MESSAGE = "Encara no hi ha cap lliurament.";
 const ERROR_MESSAGE = "No s'han pogut carregar les dades.";
@@ -82,6 +95,27 @@ function field(labelText, id, value, type = "text") {
   return { wrapper, input };
 }
 
+// Today as a "YYYY-MM-DD" string in the browser's own date, so the days left
+// are counted in the calendar day the teacher is looking at.
+function todayText() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+// "Queden n dies" while more than one day is left, "Queda 1 dia" for the
+// last one, "Venç avui" on the due date and "Fora de termini" once past.
+function daysText(daysLeft) {
+  if (daysLeft <= 0) return daysLeft === 0 ? DUE_TODAY_TEXT : OVERDUE_TEXT;
+  return daysLeft === 1 ? "Queda 1 dia" : `Queden ${daysLeft} dies`;
+}
+
+// The per-student summary, e.g. "Lliurats: 2 · Tardans: 1 · Pendents: 3".
+function summaryText({ onTime, late, pending }) {
+  return `Lliurats: ${onTime} · Tardans: ${late} · Pendents: ${pending}`;
+}
+
 // The name cell of a student row: either the name plus the Edita/Esborra
 // buttons, or the inline edit form with Desa and Cancel·la.
 function renderNameCell(student) {
@@ -149,9 +183,10 @@ function renderNameCell(student) {
   return nameCell;
 }
 
-// The header cell of a practice column: title and due date plus the
-// Edita/Esborra buttons, or the inline edit form with Desa and Cancel·la.
-function renderPracticeHeader(practice) {
+// The header cell of a practice column: title, due date, delivery percentage
+// and days left, plus the Edita/Esborra buttons, or the inline edit form with
+// Desa and Cancel·la.
+function renderPracticeHeader(practice, data) {
   const headerCell = el("th");
   headerCell.scope = "col";
 
@@ -199,6 +234,12 @@ function renderPracticeHeader(practice) {
 
   headerCell.appendChild(el("span", "practice-title", practice.title));
   headerCell.appendChild(el("span", "practice-date", formatDate(practice.dueDate)));
+
+  // The two summary lines: how many students delivered and how much time is
+  // left, both read straight from the snapshot the server answered.
+  const { percent, daysLeft } = practiceStats(data, practice, todayText());
+  headerCell.appendChild(el("span", "practice-summary", `${percent}% de lliuraments`));
+  headerCell.appendChild(el("span", "practice-days", daysText(daysLeft)));
 
   const actions = el("span", "practice-actions");
 
@@ -307,7 +348,19 @@ function renderDeliveryCell(student, practice, delivery, status, key) {
   return cell;
 }
 
-function renderTable({ practices, students, deliveries }) {
+// The last cell of a student row: how many practices they have delivered on
+// time, delivered late and still have pending, counted with the very same
+// rules the cells above are drawn with.
+function renderSummaryCell(student, data) {
+  const cell = el("td", "summary-cell", summaryText(countByStudent(data, student.id)));
+  // The mobile card layout labels the cell with its own column title.
+  cell.dataset.label = "Resum";
+  return cell;
+}
+
+function renderTable(snapshot) {
+  const { practices, students, deliveries } = snapshot ?? {};
+
   // Empty data (no students or no practices) shows a message, not a blank page.
   if (!Array.isArray(practices) || practices.length === 0 ||
       !Array.isArray(students) || students.length === 0) {
@@ -327,9 +380,16 @@ function renderTable({ practices, students, deliveries }) {
 
   const headerRow = document.createElement("tr");
   headerRow.appendChild(el("th", "corner", ""));
+
   for (const practice of practices) {
-    headerRow.appendChild(renderPracticeHeader(practice));
+    headerRow.appendChild(renderPracticeHeader(practice, snapshot));
   }
+
+  // The summary column is a header cell too: its text stays available to a
+  // screen reader, which reads the row as "Resum: Lliurats: 2 · Tardans: 1…".
+  const summaryHead = el("th", "summary-head", "Resum");
+  summaryHead.scope = "col";
+  headerRow.appendChild(summaryHead);
   thead.appendChild(headerRow);
 
   for (const student of students) {
@@ -345,6 +405,7 @@ function renderTable({ practices, students, deliveries }) {
       row.appendChild(renderDeliveryCell(student, practice, delivery, status, key));
     }
 
+    row.appendChild(renderSummaryCell(student, snapshot));
     tbody.appendChild(row);
   }
 

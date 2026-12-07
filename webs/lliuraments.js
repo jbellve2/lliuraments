@@ -27,6 +27,78 @@ export function cellStatus(delivery, practice) {
 }
 
 /**
+ * Count the practices a student has delivered on time, delivered late and
+ * still has pending. The pairs are looked up exactly like the table looks a
+ * cell up (one delivery per student/practice pair, the last one wins), so the
+ * counts can never disagree with what the row shows.
+ *
+ * @param {{practices: Array, students: Array, deliveries: Array}} data
+ * @param {number} studentId
+ * @returns {{onTime: number, late: number, pending: number}} all zeros when
+ *          the student has no delivery or there are no practices
+ */
+export function countByStudent(data, studentId) {
+  const practices = Array.isArray(data.practices) ? data.practices : [];
+  const deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
+
+  const byPractice = new Map();
+  for (const delivery of deliveries) {
+    if (delivery.studentId === studentId) byPractice.set(delivery.practiceId, delivery);
+  }
+
+  const counts = { onTime: 0, late: 0, pending: 0 };
+  for (const practice of practices) {
+    const status = cellStatus(byPractice.get(practice.id) ?? null, practice);
+    if (status === "pending") counts.pending += 1;
+    else if (status === "late") counts.late += 1;
+    else counts.onTime += 1;
+  }
+
+  return counts;
+}
+
+/**
+ * Whole calendar days from one "YYYY-MM-DD" date to another, counted as dates
+ * rather than as clock time so the result never depends on a time zone.
+ *
+ * @param {string} from the earlier date, or the same date
+ * @param {string} to the later date
+ * @returns {number}
+ */
+function daysBetween(from, to) {
+  const toDayNumber = (isoDate) => {
+    const [year, month, day] = String(isoDate).split("-").map(Number);
+    return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
+  };
+  return toDayNumber(to) - toDayNumber(from);
+}
+
+/**
+ * How far along a practice is: the whole percentage of students who already
+ * delivered and the days left until its due date, counted from `today`.
+ *
+ * @param {{practices: Array, students: Array, deliveries: Array}} data
+ * @param {{id: number, title: string, dueDate: string}} practice
+ * @param {string} today "YYYY-MM-DD"
+ * @returns {{percent: number, daysLeft: number}} percent is 0 when there are
+ *          no students and 100 when every student delivered; daysLeft is
+ *          negative once the due date has passed and 0 on the due date
+ */
+export function practiceStats(data, practice, today) {
+  const students = Array.isArray(data.students) ? data.students : [];
+  const deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
+
+  const delivered = students.filter((student) =>
+    deliveries.some((delivery) => delivery.studentId === student.id && delivery.practiceId === practice.id),
+  ).length;
+
+  // Truncated, so a practice nobody delivered is 0% and a full one is exactly 100%.
+  const percent = students.length === 0 ? 0 : Math.floor((delivered / students.length) * 100);
+
+  return { percent, daysLeft: daysBetween(today, practice.dueDate) };
+}
+
+/**
  * Convert an ISO date "YYYY-MM-DD" to the display format "DD/MM/AAAA".
  *
  * @param {string} isoDate
