@@ -6,3 +6,6 @@ node_modules/
 
 # Windows junction to .agents/ — a duplicate view, never a second copy
 .opencode/
+
+# JetBrains IDE state, not part of the app
+.idea/
