@@ -365,6 +365,136 @@ test("DELETE /api/practices/999 answers 404 with a JSON error body", async () =>
   });
 });
 
+// Delivery marking: POST /api/deliveries. Each case uses a temporary copy of
+// the data file, so the real data/lliuraments.json is never written.
+
+// A fixture without the (1, 1) pair, so that pair can be freshly marked.
+const deliveryFixture = {
+  practices: [
+    { id: 1, title: "UDA1 - Markdown", dueDate: "2026-03-15" },
+    { id: 2, title: "UDA2 - HTTP APIs", dueDate: "2026-04-01" },
+    { id: 3, title: "UDA3 - Testing", dueDate: "2026-05-01" },
+  ],
+  students: [
+    { id: 1, name: "Maria Puig", group: "2DAM" },
+    { id: 2, name: "Jordi Ferrer", group: "2DAM" },
+  ],
+  deliveries: [{ studentId: 2, practiceId: 1, date: "2026-03-12" }],
+};
+
+const hasPair = (list, studentId, practiceId) =>
+  list.some((delivery) => delivery.studentId === studentId && delivery.practiceId === practiceId);
+
+test("POST /api/deliveries marks a new delivery and persists it", async () => {
+  await withServer(deliveryFixture, async (base, dataFile) => {
+    const response = await fetch(`${base}/api/deliveries`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ studentId: 1, practiceId: 1, date: "2026-03-10" }),
+    });
+
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.ok(hasPair(body.deliveries, 1, 1), "the answered snapshot contains the delivery");
+
+    // A second read re-reads the file: the delivery was persisted, not cached.
+    const reread = await (await fetch(`${base}/api/data`, { cache: "no-store" })).json();
+    assert.ok(hasPair(reread.deliveries, 1, 1), "the delivery is re-read from the file");
+  });
+});
+
+test("POST /api/deliveries marks the same pair twice with 409 and changes nothing", async () => {
+  await withServer(deliveryFixture, async (base, dataFile) => {
+    const before = await readFile(dataFile, "utf8");
+    const payload = JSON.stringify({ studentId: 1, practiceId: 2, date: "2026-03-10" });
+    const options = {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+    };
+
+    const first = await fetch(`${base}/api/deliveries`, options);
+    assert.equal(first.status, 200);
+
+    const second = await fetch(`${base}/api/deliveries`, options);
+    assert.equal(second.status, 409);
+    const error = await second.json();
+    assert.equal(typeof error.error, "string");
+    assert.ok(error.error.length > 0);
+
+    // The pair existed before the second attempt and must not be duplicated.
+    const persisted = JSON.parse(await readFile(dataFile, "utf8"));
+    assert.equal(
+      persisted.deliveries.filter((delivery) => delivery.studentId === 1 && delivery.practiceId === 2).length,
+      1,
+      "the pair is stored exactly once",
+    );
+    assert.notEqual(await readFile(dataFile, "utf8"), before, "the first write did change the file");
+  });
+});
+
+test("POST /api/deliveries with an unknown studentId answers 404 and changes nothing", async () => {
+  await withServer(deliveryFixture, async (base, dataFile) => {
+    const before = await readFile(dataFile, "utf8");
+
+    const response = await fetch(`${base}/api/deliveries`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ studentId: 999, practiceId: 1, date: "2026-03-10" }),
+    });
+
+    assert.equal(response.status, 404);
+    const body = await response.json();
+    assert.equal(typeof body.error, "string");
+    assert.ok(body.error.length > 0);
+
+    assert.equal(await readFile(dataFile, "utf8"), before, "the data file must be unchanged");
+  });
+});
+
+test("POST /api/deliveries with an unknown practiceId answers 404 and changes nothing", async () => {
+  await withServer(deliveryFixture, async (base, dataFile) => {
+    const before = await readFile(dataFile, "utf8");
+
+    const response = await fetch(`${base}/api/deliveries`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ studentId: 1, practiceId: 999, date: "2026-03-10" }),
+    });
+
+    assert.equal(response.status, 404);
+    const body = await response.json();
+    assert.equal(typeof body.error, "string");
+    assert.ok(body.error.length > 0);
+
+    assert.equal(await readFile(dataFile, "utf8"), before, "the data file must be unchanged");
+  });
+});
+
+test("POST /api/deliveries with a malformed body answers 400 and changes nothing", async () => {
+  await withServer(deliveryFixture, async (base, dataFile) => {
+    const before = await readFile(dataFile, "utf8");
+
+    for (const payload of [
+      { studentId: 1, practiceId: 2 },
+      { studentId: 1, practiceId: 2, date: "31/12/2026" },
+    ]) {
+      const response = await fetch(`${base}/api/deliveries`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      assert.equal(response.status, 400, `${JSON.stringify(payload)} should answer 400`);
+      const body = await response.json();
+      assert.equal(typeof body.error, "string");
+      assert.ok(body.error.length > 0);
+    }
+
+    assert.equal(await readFile(dataFile, "utf8"), before, "the data file must be unchanged");
+  });
+});
+
 test("the real data file is never touched by these tests", async () => {
   assert.ok(existsSync(REAL_DATA_FILE));
   const now = JSON.parse(readFileSync(REAL_DATA_FILE, "utf8"));

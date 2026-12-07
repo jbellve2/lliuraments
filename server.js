@@ -7,8 +7,10 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import { join, resolve, sep, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  addDelivery,
   removePractice,
   removeStudent,
+  validateDelivery,
   validatePractice,
   validateStudent,
 } from "./webs/lliuraments.js";
@@ -318,6 +320,62 @@ async function handlePracticeRoute(req, res, dataFile, route) {
   sendJson(res, 200, updated);
 }
 
+// Matches the delivery routes; other /api paths fall through to the 404.
+function matchDeliveryRoute(pathname) {
+  if (pathname === "/api/deliveries") {
+    return { action: "create", id: null };
+  }
+  return null;
+}
+
+// Delivery create. The validation rule lives in webs/lliuraments.js
+// (validateDelivery); here we only look up the student and practice and the
+// locked-cell rule (one delivery per student/practice pair, never overwritten).
+async function handleDeliveryRoute(req, res, dataFile, route) {
+  if (req.method !== "POST") {
+    sendError(res, 404, "Ruta d'API no trobada.");
+    return;
+  }
+
+  const snapshot = await readSnapshot(dataFile, res);
+  if (!snapshot) return;
+
+  const students = Array.isArray(snapshot.students) ? snapshot.students : [];
+  const practices = Array.isArray(snapshot.practices) ? snapshot.practices : [];
+  const deliveries = Array.isArray(snapshot.deliveries) ? snapshot.deliveries : [];
+
+  const payload = await readJsonBody(req, res);
+  if (payload === undefined) return;
+
+  const invalid = validateDelivery(payload);
+  if (invalid) {
+    sendError(res, 400, invalid);
+    return;
+  }
+
+  const { studentId, practiceId, date } = payload;
+
+  if (!students.some((student) => student.id === studentId)) {
+    sendError(res, 404, "Alumne no trobat.");
+    return;
+  }
+
+  if (!practices.some((practice) => practice.id === practiceId)) {
+    sendError(res, 404, "Pràctica no trobada.");
+    return;
+  }
+
+  // Locked-cell rule: a pair already marked can never be marked again.
+  if (deliveries.some((d) => d.studentId === studentId && d.practiceId === practiceId)) {
+    sendError(res, 409, "Aquest lliurament ja està marcat.");
+    return;
+  }
+
+  const updated = addDelivery({ ...snapshot, practices, students, deliveries }, studentId, practiceId, date);
+  await writeSnapshot(dataFile, updated);
+  sendJson(res, 200, updated);
+}
+
 function createServer(dataFile = DEFAULT_DATA_FILE) {
   const server = createHttpServer((req, res) => {
     handle(req, res, dataFile).catch(() => {
@@ -360,6 +418,12 @@ async function handle(req, res, dataFile) {
   const practiceRoute = matchPracticeRoute(pathname);
   if (practiceRoute) {
     await handlePracticeRoute(req, res, dataFile, practiceRoute);
+    return;
+  }
+
+  const deliveryRoute = matchDeliveryRoute(pathname);
+  if (deliveryRoute) {
+    await handleDeliveryRoute(req, res, dataFile, deliveryRoute);
     return;
   }
 

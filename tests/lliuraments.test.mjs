@@ -4,11 +4,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  addDelivery,
   cellStatus,
   deriveStatus,
   formatDate,
   removePractice,
   removeStudent,
+  validateDelivery,
   validatePractice,
   validateStudent,
 } from "../webs/lliuraments.js";
@@ -158,4 +160,43 @@ test("removePractice does not mutate the input", () => {
   const before = structuredClone(practiceFixture);
   removePractice(practiceFixture, 2);
   assert.deepEqual(practiceFixture, before);
+});
+
+// validateDelivery: null when valid, a short English error string otherwise.
+test("validateDelivery accepts a complete payload", () => {
+  assert.equal(validateDelivery({ studentId: 1, practiceId: 1, date: "2026-03-10" }), null);
+});
+
+test("validateDelivery rejects a missing or malformed date", () => {
+  assert.equal(typeof validateDelivery({ studentId: 1, practiceId: 1 }), "string");
+  assert.equal(typeof validateDelivery({ studentId: 1, practiceId: 1, date: "01/04/2026" }), "string");
+  assert.equal(typeof validateDelivery({ studentId: 1, practiceId: 1, date: "2026-02-30" }), "string");
+});
+
+test("validateDelivery rejects a non-integer or missing studentId", () => {
+  assert.equal(typeof validateDelivery({ studentId: "1", practiceId: 1, date: "2026-03-10" }), "string");
+  assert.equal(typeof validateDelivery({ studentId: 1.5, practiceId: 1, date: "2026-03-10" }), "string");
+  assert.equal(typeof validateDelivery({ practiceId: 1, date: "2026-03-10" }), "string");
+});
+
+test("validateDelivery rejects a non-integer or missing practiceId", () => {
+  assert.equal(typeof validateDelivery({ studentId: 1, practiceId: "2", date: "2026-03-10" }), "string");
+  assert.equal(typeof validateDelivery({ studentId: 1, date: "2026-03-10" }), "string");
+});
+
+// addDelivery: a new snapshot with the delivery appended, the input untouched.
+test("addDelivery appends the delivery and keeps the other arrays", () => {
+  const result = addDelivery(fixture, 2, 3, "2026-03-10");
+
+  assert.deepEqual(result.deliveries.at(-1), { studentId: 2, practiceId: 3, date: "2026-03-10" });
+  assert.equal(result.deliveries.length, fixture.deliveries.length + 1);
+  assert.deepEqual(result.practices, fixture.practices, "the practices are untouched");
+  assert.deepEqual(result.students, fixture.students, "the students are untouched");
+  assert.notEqual(result, fixture, "the result must be a new object");
+});
+
+test("addDelivery does not mutate the input", () => {
+  const before = structuredClone(fixture);
+  addDelivery(fixture, 2, 3, "2026-03-10");
+  assert.deepEqual(fixture, before);
 });

@@ -128,3 +128,43 @@ export function removePractice(data, practiceId) {
     deliveries: data.deliveries.filter((delivery) => delivery.practiceId !== practiceId),
   };
 }
+
+/**
+ * Validate a delivery payload coming from the API (create). The student and
+ * practice ids must be integers and the date must name a real calendar date
+ * written as "YYYY-MM-DD" (the same rule a practice due date follows).
+ *
+ * @param {{studentId?: unknown, practiceId?: unknown, date?: unknown} | null | undefined} payload
+ * @returns {string | null} null when valid, otherwise a short English error message
+ */
+export function validateDelivery(payload) {
+  const delivery = payload ?? {};
+  if (!Number.isInteger(delivery.studentId)) {
+    return "Student id must be an integer.";
+  }
+  if (!Number.isInteger(delivery.practiceId)) {
+    return "Practice id must be an integer.";
+  }
+  if (!isIsoDate(delivery.date)) {
+    return "Delivery date must be a real date written as YYYY-MM-DD.";
+  }
+  return null;
+}
+
+/**
+ * Build a new snapshot with the given delivery appended to its deliveries.
+ * The input object is never mutated.
+ *
+ * @param {{practices: Array, students: Array, deliveries: Array}} data
+ * @param {number} studentId
+ * @param {number} practiceId
+ * @param {string} date
+ * @returns {{practices: Array, students: Array, deliveries: Array}} a new object
+ */
+export function addDelivery(data, studentId, practiceId, date) {
+  const deliveries = Array.isArray(data.deliveries) ? data.deliveries : [];
+  return {
+    ...data,
+    deliveries: [...deliveries, { studentId, practiceId, date }],
+  };
+}

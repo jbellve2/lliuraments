@@ -2,7 +2,7 @@
 // student and practice management forms. Business rules live in
 // ./lliuraments.js; this file only touches the DOM.
 
-import { cellStatus, formatDate, validatePractice, validateStudent } from "./lliuraments.js";
+import { cellStatus, formatDate, validateDelivery, validatePractice, validateStudent } from "./lliuraments.js";
 
 const STATUS_LABELS = {
   "on-time": "Lliurat",
@@ -28,6 +28,10 @@ const addPracticeFormElement = document.getElementById("practice-add-form");
 let snapshot = null;
 let editingId = null;
 let editingPracticeId = null;
+
+// The "studentId|practiceId" key of the pending cell currently showing its
+// date picker (null when none). Only one picker is open at a time.
+let editingCell = null;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -221,6 +225,75 @@ function renderPracticeHeader(practice) {
   return headerCell;
 }
 
+// One data cell. A cell that already has a delivery is locked (a plain badge,
+// nothing to click). A pending cell is a button that opens a date picker; the
+// picker's "Marca" posts the delivery and "Cancel·la" closes it without a
+// request. A marked cell never reopens: there is no way to change its date.
+function renderDeliveryCell(student, practice, delivery, status, key) {
+  const cell = el("td", `status-cell ${status}`);
+  // The column title labels the cell on mobile, where the header is gone.
+  cell.dataset.label = practice.title;
+
+  if (status !== "pending") {
+    cell.appendChild(el("span", "badge", STATUS_LABELS[status]));
+    return cell;
+  }
+
+  if (editingCell === key) {
+    const form = document.createElement("form");
+    form.className = "cell-edit-form";
+
+    const dateField = field(
+      "Data de lliurament",
+      `cell-date-${student.id}-${practice.id}`,
+      "",
+      "date",
+    );
+    form.appendChild(dateField.wrapper);
+
+    const markButton = el("button", "btn btn-primary", "Marca");
+    markButton.type = "submit";
+
+    const cancelButton = el("button", "btn btn-plain", "Cancel·la");
+    cancelButton.type = "button";
+    cancelButton.addEventListener("click", () => {
+      editingCell = null;
+      redraw();
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const date = dateField.input.value;
+      const invalid = validateDelivery({ studentId: student.id, practiceId: practice.id, date });
+      if (invalid) {
+        showActionError(statusElement, "Cal triar una data vàlida.");
+        return;
+      }
+
+      const result = await apiRequest("POST", "/api/deliveries", {
+        studentId: student.id,
+        practiceId: practice.id,
+        date,
+      });
+      finishAction(result, { scope: "table" });
+    });
+
+    form.appendChild(markButton);
+    form.appendChild(cancelButton);
+    cell.appendChild(form);
+    return cell;
+  }
+
+  const openButton = el("button", "badge status-badge", STATUS_LABELS.pending);
+  openButton.type = "button";
+  openButton.addEventListener("click", () => {
+    editingCell = key;
+    redraw();
+  });
+  cell.appendChild(openButton);
+  return cell;
+}
+
 function renderTable({ practices, students, deliveries }) {
   // Empty data (no students or no practices) shows a message, not a blank page.
   if (!Array.isArray(practices) || practices.length === 0 ||
@@ -251,15 +324,12 @@ function renderTable({ practices, students, deliveries }) {
     row.appendChild(renderNameCell(student));
 
     for (const practice of practices) {
-      const delivery = deliveryByStudent.get(`${student.id}|${practice.id}`) ?? null;
+      const key = `${student.id}|${practice.id}`;
+      const delivery = deliveryByStudent.get(key) ?? null;
       // A cell without a delivery is "pending"; deriveStatus alone only
       // distinguishes on-time from late.
       const status = cellStatus(delivery, practice);
-      const cell = el("td", `status-cell ${status}`);
-      // The column title labels the cell on mobile, where the header is gone.
-      cell.dataset.label = practice.title;
-      cell.appendChild(el("span", "badge", STATUS_LABELS[status]));
-      row.appendChild(cell);
+      row.appendChild(renderDeliveryCell(student, practice, delivery, status, key));
     }
 
     tbody.appendChild(row);
@@ -302,10 +372,18 @@ function finishAction(result, action) {
   if (result.ok) {
     editingId = null;
     editingPracticeId = null;
+    editingCell = null;
     clearActionError(statusElement);
     snapshot = result.snapshot;
     renderTable(result.snapshot);
   } else {
+    // A failed action leaves the data unchanged. Redraw first (this closes any
+    // open editor and, for a delivery cell, shows "Pendent" again and hides the
+    // status line), then surface the error so the message stays visible.
+    editingId = null;
+    editingPracticeId = null;
+    editingCell = null;
+    if (snapshot) renderTable(snapshot);
     showActionError(statusElement, result.error);
   }
 }
