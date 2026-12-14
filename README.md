@@ -43,6 +43,14 @@ npm start          # arrenca el servidor i obre l'aplicació a http://localhost:
 `npm start` executa `node server.js`. El servidor escolta al port **3000**, o al que indiqui la
 variable d'entorn `PORT`. Un cop arrencat, obre <http://localhost:3000> al navegador.
 
+**Compte**: executa `npm start` a l'arrel del repositori, no dins de `cli/`. La carpeta `cli/`
+conté un programa de línia d'ordres **separat** de l'aplicació web; si hi arrenques `npm start`,
+obtindràs l'ajut del CLI en lloc del servidor. El CLI s'executa amb una pregunta, per exemple:
+
+```bash
+cd cli && npm start -- "Quins lliuraments pendents té en Maria?"
+```
+
 ## Com executar les proves
 
 ```bash
@@ -66,6 +74,7 @@ lliuraments/
 │   ├── agents/               # orchestrator, programmer, reviewer
 │   ├── commands/             # next-task.md i run-tasks.md
 │   └── skills/               # project-design i code-review
+├── cli/                      # programa separat de línia d'ordres; no té res a veure amb el servidor web
 ├── data/
 │   └── lliuraments.json      # les dades; només s'hi llegeix i s'hi escriu a través de l'API
 ├── tasks/                    # un fitxer per tasca (T01–T06), amb els criteris d'acceptació
