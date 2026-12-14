@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   addDelivery,
   isValidDate,
+  listLate,
   listPending,
   removeDelivery,
   serializeData,
@@ -73,6 +74,75 @@ test("listPending does not mutate the input data", () => {
 
   listPending(data);
   listPending(data, "2DAM");
+
+  assert.deepEqual(data, before);
+});
+
+function lateSampleData() {
+  return {
+    practices: [
+      { id: 1, title: "UDA1 - Markdown", dueDate: "2026-10-15" },
+      { id: 2, title: "UDA2 - HTTP APIs", dueDate: "2026-11-10" },
+      { id: 3, title: "UDA3 - Testing", dueDate: "2026-12-20" },
+    ],
+    students: [
+      { id: 1, name: "Maria Puig", group: "2DAM" },
+      { id: 2, name: "Joan Serra", group: "1DAW" },
+    ],
+    deliveries: [
+      { studentId: 1, practiceId: 1, date: "2026-10-18" }, // late by 3 days
+      { studentId: 2, practiceId: 2, date: "2026-11-10" }, // on time
+      { studentId: 1, practiceId: 99, date: "2026-11-01" }, // unknown practice
+      { studentId: 99, practiceId: 1, date: "2026-11-01" }, // unknown student
+    ],
+  };
+}
+
+test("listLate returns only deliveries made after the due date", () => {
+  const result = listLate(lateSampleData());
+
+  assert.deepEqual(result, [
+    {
+      studentId: 1,
+      name: "Maria Puig",
+      group: "2DAM",
+      practiceId: 1,
+      title: "UDA1 - Markdown",
+      dueDate: "2026-10-15",
+      date: "2026-10-18",
+      daysLate: 3,
+    },
+  ]);
+});
+
+test("listLate excludes on-time deliveries and pending practices", () => {
+  const data = lateSampleData();
+  // Practice 3 has no delivery at all (pending), practice 2 is on time.
+  const result = listLate(data);
+
+  assert.deepEqual(
+    result.map((entry) => entry.practiceId),
+    [1],
+  );
+  assert.equal(
+    result.some((entry) => entry.date === entry.dueDate),
+    false,
+  );
+});
+
+test("listLate skips deliveries referencing unknown student or practice ids", () => {
+  const result = listLate(lateSampleData());
+
+  assert.equal(result.length, 1);
+  assert.equal(result[0].studentId, 1);
+  assert.equal(result[0].practiceId, 1);
+});
+
+test("listLate does not mutate the input data", () => {
+  const data = lateSampleData();
+  const before = structuredClone(data);
+
+  listLate(data);
 
   assert.deepEqual(data, before);
 });

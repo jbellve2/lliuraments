@@ -51,6 +51,36 @@ export function listPending(data, group) {
   }));
 }
 
+export function listLate(data) {
+  const students = new Map(data.students.map((student) => [student.id, student]));
+  const practices = new Map(
+    data.practices.map((practice) => [practice.id, practice]),
+  );
+
+  return (data.deliveries ?? []).flatMap((delivery) => {
+    const student = students.get(delivery.studentId);
+    const practice = practices.get(delivery.practiceId);
+    if (!student || !practice || delivery.date <= practice.dueDate) {
+      return [];
+    }
+    const daysLate = Math.round(
+      (Date.parse(delivery.date) - Date.parse(practice.dueDate)) / 86400000,
+    );
+    return [
+      {
+        studentId: student.id,
+        name: student.name,
+        group: student.group,
+        practiceId: practice.id,
+        title: practice.title,
+        dueDate: practice.dueDate,
+        date: delivery.date,
+        daysLate,
+      },
+    ];
+  });
+}
+
 export function validateAddDelivery(data, { studentId, practiceId, date }) {
   const student = data.students.find((item) => item.id === studentId);
   if (!student) {
@@ -185,6 +215,24 @@ server.registerTool(
       return textResult(listPending(data, group));
     } catch (error) {
       return errorResult(`Failed to list pending practices: ${error.message}`);
+    }
+  },
+);
+
+server.registerTool(
+  "list_late",
+  {
+    title: "List late deliveries",
+    description:
+      "Return the deliveries made after the practice's due date, with how many days late each one is.",
+    inputSchema: {},
+  },
+  async () => {
+    try {
+      const data = await readData();
+      return textResult(listLate(data));
+    } catch (error) {
+      return errorResult(`Failed to list late deliveries: ${error.message}`);
     }
   },
 );

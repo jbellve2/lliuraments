@@ -38,6 +38,25 @@ Optional input: `group` (string). Returns, for every student (or only the studen
 ]
 ```
 
+### `list_late`
+
+No input. Returns every delivery made after its practice's due date, with how many days late each one is:
+
+```json
+[
+  {
+    "studentId": 1,
+    "name": "Maria Puig",
+    "group": "2DAM",
+    "practiceId": 1,
+    "title": "UDA1 - Markdown",
+    "dueDate": "2026-10-15",
+    "date": "2026-10-18",
+    "daysLate": 3
+  }
+]
+```
+
 ### `add_delivery`
 
 Input: `studentId` (integer), `practiceId` (integer), `date` (string, `YYYY-MM-DD`). Adds the delivery to `deliveries` and saves the file with two-space JSON indentation. It returns an error, without writing anything, when:
@@ -55,7 +74,7 @@ All error messages say which part failed.
 
 ## Structure
 
-- `server.js` — pure logic (`listPending`, `isValidDate`, `validateAddDelivery`, `addDelivery`, `validateRemoveDelivery`, `removeDelivery`, `serializeData`) exported for tests, plus the MCP server registration and file read/write. The stdio transport only starts when the file is run directly.
+- `server.js` — pure logic (`listPending`, `listLate`, `isValidDate`, `validateAddDelivery`, `addDelivery`, `validateRemoveDelivery`, `removeDelivery`, `serializeData`) exported for tests, plus the MCP server registration and file read/write. The stdio transport only starts when the file is run directly.
 - `server.test.js` — `node:test` + `node:assert` unit tests over inline sample data; they never read or modify `data/lliuraments.json`.
 - `package.json` — ES module, no dependencies other than `@modelcontextprotocol/sdk` and `zod`.
 
