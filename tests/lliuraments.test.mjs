@@ -8,6 +8,7 @@ import {
   cellStatus,
   countByStudent,
   deriveStatus,
+  filterStudentsByName,
   formatDate,
   practiceStats,
   removeDelivery,
@@ -341,4 +342,53 @@ test("practiceStats counts the days left as calendar days", () => {
   assert.equal(practiceStats(summaryFixture, practice, "2026-03-15").daysLeft, 0);
   // And a due date that has passed counts backwards.
   assert.equal(practiceStats(summaryFixture, practice, "2026-03-20").daysLeft, -5);
+});
+
+// filterStudentsByName: the page's name filter, a pure presentation rule.
+const filterFixture = [
+  { id: 1, name: "Maria Puig", group: "2DAM" },
+  { id: 2, name: "Joan Serra", group: "2DAM" },
+  { id: 3, name: "maria López", group: "1DAW" },
+];
+
+test("filterStudentsByName matches case-insensitively as a substring", () => {
+  const result = filterStudentsByName(filterFixture, "maria");
+
+  assert.deepEqual(result.map((student) => student.id), [1, 3]);
+  assert.ok(!result.some((student) => student.id === 2), "Joan Serra does not match");
+});
+
+test("filterStudentsByName trims the query and matches partial and full names", () => {
+  assert.deepEqual(
+    filterStudentsByName(filterFixture, " Puig ").map((student) => student.id),
+    [1],
+  );
+  assert.deepEqual(
+    filterStudentsByName(filterFixture, "Maria Puig").map((student) => student.id),
+    [1],
+  );
+});
+
+test("filterStudentsByName returns every student for an empty or whitespace-only query", () => {
+  const empty = filterStudentsByName(filterFixture, "");
+  const whitespace = filterStudentsByName(filterFixture, "   ");
+
+  assert.deepEqual(empty.map((student) => student.id), [1, 2, 3]);
+  assert.deepEqual(whitespace.map((student) => student.id), [1, 2, 3]);
+  assert.notEqual(empty, filterFixture, "the result must be a new array");
+  assert.notEqual(whitespace, filterFixture, "the result must be a new array");
+});
+
+test("filterStudentsByName returns an empty array when nobody matches", () => {
+  assert.deepEqual(filterStudentsByName(filterFixture, "zzz"), []);
+});
+
+test("filterStudentsByName does not mutate the input array or its students", () => {
+  const before = structuredClone(filterFixture);
+
+  filterStudentsByName(filterFixture, "maria");
+  filterStudentsByName(filterFixture, "");
+  filterStudentsByName(filterFixture, "zzz");
+
+  assert.deepEqual(filterFixture, before);
 });

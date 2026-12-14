@@ -5,6 +5,7 @@
 import {
   cellStatus,
   countByStudent,
+  filterStudentsByName,
   formatDate,
   practiceStats,
   validateDelivery,
@@ -26,10 +27,13 @@ const DUE_TODAY_TEXT = "Venç avui";
 const EMPTY_MESSAGE = "Encara no hi ha cap lliurament.";
 const ERROR_MESSAGE = "No s'han pogut carregar les dades.";
 const ACTION_ERROR_MESSAGE = "S'ha produït un error. Torna-ho a provar.";
+const NO_MATCH_MESSAGE = "Cap alumne coincideix amb el filtre.";
 
 const statusElement = document.getElementById("table-status");
 const containerElement = document.getElementById("table-container");
 const tableElement = document.getElementById("delivery-table");
+const filterInput = document.getElementById("student-filter");
+const filterStatusElement = document.getElementById("filter-status");
 const studentsStatusElement = document.getElementById("students-status");
 const practicesStatusElement = document.getElementById("practices-status");
 const addFormElement = document.getElementById("student-add-form");
@@ -60,6 +64,9 @@ function renderMessage(message) {
   tableElement.tBodies[0].replaceChildren();
   statusElement.textContent = message;
   statusElement.hidden = false;
+  // The table is gone, so the filter message must not stay visible either.
+  filterStatusElement.textContent = "";
+  filterStatusElement.hidden = true;
 }
 
 // The status element an action writes its error to: one per section, so a
@@ -368,6 +375,11 @@ function renderTable(snapshot) {
     return;
   }
 
+  // The filter is a presentation concern: only the matching students are
+  // rendered, while the headers and the Resum counts keep coming from the
+  // whole snapshot. The snapshot itself is never mutated.
+  const visibleStudents = filterStudentsByName(students, filterInput.value);
+
   const deliveryByStudent = new Map();
   for (const delivery of deliveries ?? []) {
     deliveryByStudent.set(`${delivery.studentId}|${delivery.practiceId}`, delivery);
@@ -392,7 +404,7 @@ function renderTable(snapshot) {
   headerRow.appendChild(summaryHead);
   thead.appendChild(headerRow);
 
-  for (const student of students) {
+  for (const student of visibleStudents) {
     const row = document.createElement("tr");
     row.appendChild(renderNameCell(student));
 
@@ -410,7 +422,17 @@ function renderTable(snapshot) {
   }
 
   statusElement.hidden = true;
-  containerElement.hidden = false;
+  if (visibleStudents.length === 0) {
+    // Nobody matches: say so in the filter's status region instead of
+    // showing an empty table.
+    filterStatusElement.textContent = NO_MATCH_MESSAGE;
+    filterStatusElement.hidden = false;
+    containerElement.hidden = true;
+  } else {
+    filterStatusElement.textContent = "";
+    filterStatusElement.hidden = true;
+    containerElement.hidden = false;
+  }
 }
 
 // Redraws the table from the last snapshot without asking the server again.
@@ -475,6 +497,13 @@ async function loadData() {
     renderMessage(ERROR_MESSAGE);
   }
 }
+
+// Typing in the filter field redraws the table in real time: only the
+// matching students are rendered, and clearing the field shows every row
+// again without a reload.
+filterInput.addEventListener("input", () => {
+  redraw();
+});
 
 addFormElement.addEventListener("submit", async (event) => {
   event.preventDefault();

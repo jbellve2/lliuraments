@@ -249,6 +249,17 @@ main {
   outline-offset: 1px;
 }
 
+/* The name filter sits under the table: a visible label above the input,
+   full width up to a readable maximum, so it stays usable at mobile width. */
+.filter-field {
+  margin-top: var(--space-4);
+}
+
+.filter-field input {
+  width: 100%;
+  max-width: 24rem;
+}
+
 .btn {
   padding: var(--space-2) var(--space-3);
   border: 0;

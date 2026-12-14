@@ -58,6 +58,25 @@ export function countByStudent(data, studentId) {
 }
 
 /**
+ * The students whose name contains the trimmed query as a case-insensitive
+ * substring. An empty or whitespace-only query matches every student. The
+ * result is always a new array and the input array and its student objects
+ * are never mutated.
+ *
+ * @param {Array<{name: string}>} students
+ * @param {string} query
+ * @returns {Array<{name: string}>} a new array with the matching students
+ */
+export function filterStudentsByName(students, query) {
+  const list = Array.isArray(students) ? students : [];
+  const trimmed = String(query ?? "").trim().toLowerCase();
+  if (trimmed === "") return [...list];
+  return list.filter((student) =>
+    String(student.name ?? "").toLowerCase().includes(trimmed),
+  );
+}
+
+/**
  * Whole calendar days from one "YYYY-MM-DD" date to another, counted as dates
  * rather than as clock time so the result never depends on a time zone.
  *
