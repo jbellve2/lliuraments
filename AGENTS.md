@@ -40,6 +40,7 @@ Defined in `.agents/skills/`.
 - `opencode.json` — the OpenCode config: `default_agent` is `build`, `git push*` is an `ask` permission, so pushing always waits for the user, and `mcp.servers.deliveries` registers the project-local `deliveries` MCP server with command `["node", ".agents/mcp/deliveries/server.js"]`.
 - `.agents/mcp/deliveries/` — the project-local `deliveries` MCP server (ES modules, stdio transport), with its own `package.json` (private, `"type": "module"`, scripts `start` and `test`, only `@modelcontextprotocol/sdk` and `zod` as dependencies), `package-lock.json`, `server.js`, `server.test.js` and an English `README.md`; its `node_modules/` is ignored by git. `server.js` exposes `list_pending` (optional `group`), `list_late`, `add_delivery` (`studentId`, `practiceId`, `date`) and `remove_delivery` (`studentId`, `practiceId`), resolves `data/lliuraments.json` from `import.meta.url`, writes it with two-space JSON indentation, and exports the pure helpers for tests; the stdio server only starts when run directly.
 - `docs/captures/` — screenshots taken while checking the web app, such as `lliuraments.png` with the student filter active; not part of the app.
+- `.playwright-mcp/` — output written by the Playwright MCP server during review validation (console logs and page snapshots); not tracked by git, since the directory carries its own `.gitignore` containing `*`.
 - `.idea/` — JetBrains IDE state, not part of the app: never edit or copy it, and keep it out of task commits. `.gitignore` covers `.opencode/`, `.secrets/`, `*.env`, `node_modules/`, `.DS_Store`, `keys.env` and `.idea/`.
 - The web app starts with `npm start` and opens at http://localhost:3000; the CLI starts with `cd cli && npm start -- "question"`.
 
@@ -48,7 +49,7 @@ Defined in `.agents/skills/`.
 - `npm test` runs `node --test` (see `package.json`). It is the gate for every task: a task is `[done]` only when `npm test` is green and every acceptance criterion passes.
 - The reviewer runs `npm test` after each implementation and pastes the output in its report; nobody runs `npm start` (it never exits). The programmer's permissions allow `npm test *`, but subagent shell calls are denied at runtime here, so in practice only the reviewer executes the suite.
 - Domain unit tests live in `tests/lliuraments.test.mjs` (`node:test` + `node:assert`). API tests live in `tests/api.test.mjs`: they start `createServer` on port 0 with a temporary copy of the data file, call it with `fetch` and close the server when done. Since T07 the two root suites are 43 + 29 tests (72 total): a run with fewer tests than before has lost coverage.
-- The MCP server has its own 17 `node:test` tests in `.agents/mcp/deliveries/server.test.js`, over inline fixture data; run them with `npm --prefix .agents/mcp/deliveries test` (after `npm --prefix .agents/mcp/deliveries install`). They are separate from the root `npm test` suite, and `opencode mcp list` should show `deliveries` connected.
+- The MCP server has its own 21 `node:test` tests in `.agents/mcp/deliveries/server.test.js`, over inline fixture data; run them with `npm --prefix .agents/mcp/deliveries test` (after `npm --prefix .agents/mcp/deliveries install`). They are separate from the root `npm test` suite, and `opencode mcp list` should show `deliveries` connected.
 - No test may modify the real `data/lliuraments.json`.
 - The CLI has no tests: it is validated by running it (`cd cli && npm start -- "question"`) and checking the printed logs (`USER MESSAGE`, `TOOL CALL DETECTED`, `FUNCTION EXECUTED`, `FINAL MODEL RESPONSE`, …) and the final answer.
 
@@ -59,6 +60,7 @@ Defined in `.agents/skills/`.
 - Answers to the user are written in the user's own language.
 
 # MCPs
-- `deliveries` MCP: project-local server in `.agents/mcp/deliveries/`, registered in `opencode.json`, with `list_pending`, `add_delivery` and `remove_delivery` tools that read and update `data/lliuraments.json`.
+- `deliveries` MCP: project-local server in `.agents/mcp/deliveries/`, registered in `opencode.json`, with `list_pending`, `list_late`, `add_delivery` and `remove_delivery` tools that read and update `data/lliuraments.json`.
 - GitHub MCP: configured globally; the token is read from ~/.secrets/github_token. Never write the token in any file.
 - Playwright MCP: available to inspect, debug and interact with websites.
+- Google MCPs (`gmail`, `google-drive`, `google-sheets`): configured globally in `~/.config/opencode/opencode.json`, not in the project's `opencode.json`. They are remote servers (`gmailmcp`, `drivemcp` and `sheetsmcp` at `*.googleapis.com/mcp/v1`) authenticated with OAuth; the client id and secret are read from `~/.secrets/google-client-id.txt` and `~/.secrets/google-client-secret.txt`. Never write secrets in any file. Used for tasks like creating a Drive spreadsheet and writing data into it with Sheets.
