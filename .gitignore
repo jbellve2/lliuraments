@@ -2,6 +2,7 @@
 keys.env
 *.env
 node_modules/
+.rag/
 .DS_Store
 
 # Windows junction to .agents/ — a duplicate view, never a second copy
