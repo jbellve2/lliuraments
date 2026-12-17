@@ -45,3 +45,24 @@ Recull de les regles sobre retards i puntualitat de l'alumnat tal com les establ
 ---
 
 **Nota:** la resta de documents indexats (Projecte educatiu de centre, Projecte lingüístic, Política de qualitat de centre i Carta de compromís educatiu) no contenen cap regla sobre retards o puntualitat de l'alumnat; tota la normativa al respecte es concentra a l'apartat 5.3.11 de les Normes d'organització i funcionament de centre.
+
+## Lliuraments
+
+Després de consultar els cinc documents indexats, la normativa del centre **no estableix cap regla específica** sobre els terminis de lliurament de treballs i activitats, les penalitzacions per lliurar-los tard ni els supòsits en què un lliurament deixa d'acceptar-se. El contingut més proper és el següent:
+
+### Revisió i avaluació de les tasques fora de l'aula
+
+«El/la docent revisa i avalua, si escau, les tasques que l'alumne/a havia de fer fora de l'aula mitjançant el Moodle de l'institut o els documents lliurats pels alumnes.»
+[NOFC-001-D-TC-EDO-Normes-dorganitzacio-i-funcionament-de-centre_v9-6-juliol-2026.pdf, 4.1.2. Desenvolupament de les activitats d'aula (Fora de l'aula), p. 52](../documents/NOFC-001-D-TC-EDO-Normes-dorganitzacio-i-funcionament-de-centre_v9-6-juliol-2026.pdf#page=52)
+
+### Qui fixa les normes del curs
+
+«Elaboració, aprovació i lliurament a l'alumnat de la informació del curs: continguts, planificació, criteris d'avaluació i recuperació, organització, normes, etc.»
+[NOFC-001-D-TC-EDO-Normes-dorganitzacio-i-funcionament-de-centre_v9-6-juliol-2026.pdf, 2.3.2. Òrgans unipersonals de coordinació (funcions del departament), p. 28](../documents/NOFC-001-D-TC-EDO-Normes-dorganitzacio-i-funcionament-de-centre_v9-6-juliol-2026.pdf#page=28)
+
+### Absències en sessions amb activitats d'avaluació programades
+
+«Quan en una sessió estigui programada amb antelació una activitat d'avaluació (examen, prova, exposició oral o qualsevol altra activitat qualificable), l'absència només es considerarà justificada mitjançant la presentació d'un justificant mèdic o d'un altre document oficial equivalent.»
+[NOFC-001-D-TC-EDO-Normes-dorganitzacio-i-funcionament-de-centre_v9-6-juliol-2026.pdf, 5.3.11. La no assistència i les faltes de puntualitat (a. Assistència), p. 79](../documents/NOFC-001-D-TC-EDO-Normes-dorganitzacio-i-funcionament-de-centre_v9-6-juliol-2026.pdf#page=79)
+
+**Nota:** cap dels cinc documents indexats (NOFC, Projecte educatiu de centre, Projecte lingüístic, Política de qualitat de centre i Carta de compromís educatiu) conté terminis de lliurament, penalitzacions per retard en el lliurament ni supòsits de no acceptació de lliuraments; la normativa del centre remet aquesta informació a cada departament i docent.
